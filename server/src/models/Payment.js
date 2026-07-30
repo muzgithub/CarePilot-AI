@@ -1,0 +1,55 @@
+import mongoose from 'mongoose'
+
+const paymentSchema = new mongoose.Schema(
+  {
+    payment_number: { type: String, required: true, unique: true, index: true },
+    patient_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Patient', required: true, index: true },
+    appointment_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Appointment',
+      default: null,
+      index: true,
+    },
+    pharmacy_order_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'PharmacyOrder',
+      default: null,
+      index: true,
+    },
+    amount: { type: Number, required: true, min: 0 },
+    method: {
+      type: String,
+      enum: ['upi', 'card', 'cash'],
+      default: 'upi',
+    },
+    reference: { type: String, default: null },
+    status: {
+      type: String,
+      enum: ['pending', 'paid', 'failed'],
+      default: 'pending',
+      index: true,
+    },
+    created_by_user_id: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    paid_at: { type: Date, default: null },
+    notes: { type: String, default: null },
+  },
+  { timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' } },
+)
+
+paymentSchema.statics.nextNumber = async function nextNumber(when = new Date()) {
+  const y = when.getFullYear()
+  const m = String(when.getMonth() + 1).padStart(2, '0')
+  const d = String(when.getDate()).padStart(2, '0')
+  const prefix = `PAY-${y}${m}${d}-`
+  const last = await this.findOne({ payment_number: new RegExp(`^${prefix}`) })
+    .sort({ payment_number: -1 })
+    .select('payment_number')
+  let seq = 1
+  if (last?.payment_number) {
+    const mSeq = last.payment_number.match(/-(\d+)$/)
+    if (mSeq) seq = Number(mSeq[1]) + 1
+  }
+  return `${prefix}${String(seq).padStart(4, '0')}`
+}
+
+export const Payment = mongoose.model('Payment', paymentSchema)
