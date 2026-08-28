@@ -20,6 +20,12 @@ const appointmentSchema = new mongoose.Schema(
       ref: 'User',
       default: null,
     },
+    health_interview_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'HealthInterview',
+      default: null,
+      index: true,
+    },
     scheduled_at: { type: Date, required: true, index: true },
     status: {
       type: String,
@@ -34,7 +40,7 @@ const appointmentSchema = new mongoose.Schema(
     discussion_summary: { type: String, default: null },
     summary_source: {
       type: String,
-      enum: ['gemini', 'rules', 'manual', 'none'],
+      enum: ['gemini', 'groq', 'rules', 'manual', 'none'],
       default: 'none',
     },
     summary_generated_at: { type: Date, default: null },

@@ -232,7 +232,7 @@ export default function DoctorFormPage() {
               className="field"
             />
           </Field>
-          <Field label="Consultation fee (INR)" error={errors.consultation_fee}>
+          <Field label="Consultation fee (₹)" error={errors.consultation_fee}>
             <input
               type="number"
               min="0"
@@ -320,20 +320,6 @@ export default function DoctorFormPage() {
       )}
 
       {message && <p className="text-sm text-teal-300">{message}</p>}
-
-      <style>{`
-        .field {
-          margin-top: 0.25rem;
-          width: 100%;
-          border-radius: 0.5rem;
-          border: 1px solid rgb(51 65 85);
-          background: rgb(2 6 23);
-          padding: 0.5rem 0.75rem;
-          outline: none;
-        }
-        .field:focus { border-color: rgb(20 184 166); }
-        .field:disabled { opacity: 0.6; }
-      `}</style>
     </main>
   )
 }

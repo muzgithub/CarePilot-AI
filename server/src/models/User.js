@@ -32,6 +32,25 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    email_verified: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    email_verified_at: {
+      type: Date,
+      default: null,
+    },
+    email_verification_token_hash: {
+      type: String,
+      default: null,
+      select: false,
+    },
+    email_verification_expires: {
+      type: Date,
+      default: null,
+      select: false,
+    },
   },
   {
     timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' },
@@ -52,6 +71,7 @@ userSchema.methods.toPublicJSON = function toPublicJSON() {
     email: this.email,
     full_name: this.full_name,
     role: this.role,
+    email_verified: Boolean(this.email_verified),
   }
 }
 

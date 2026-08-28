@@ -65,6 +65,7 @@ export function ToastProvider({ children }) {
                 onClick={() => dismiss(t.id)}
                 className="text-xs"
                 style={{ color: 'var(--cp-faint)' }}
+                aria-label="Dismiss notification"
               >
                 ✕
               </button>

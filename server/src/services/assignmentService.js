@@ -3,8 +3,10 @@ import { DISCLAIMER } from '../config/constants.js'
 import { Assignment } from '../models/Assignment.js'
 import { Doctor } from '../models/Doctor.js'
 import { Patient } from '../models/Patient.js'
+import { canAccessPatient } from './patientService.js'
+import { findDoctorsForDepartment } from './doctorMatchService.js'
 import { findHealthInterview } from './healthInterviewService.js'
-import { findRecommendationByInterview } from './specialistRecommendationService.js'
+import { ensureGeminiRecommendation, findRecommendationByInterview } from './specialistRecommendationService.js'
 
 function httpError(message, status, errors = null) {
   const err = new Error(message)
@@ -36,35 +38,9 @@ export async function suggestionsForInterview(interviewId, actor) {
   const interview = await findHealthInterview(interviewId, actor)
   if (!interview) throw httpError('Health interview not found', 404)
 
-  const recommendation = await findRecommendationByInterview(interviewId, actor)
+  const recommendation = await ensureGeminiRecommendation(interviewId, actor)
   const department = recommendation?.department || null
-
-  let suggested = []
-  if (department) {
-    const escaped = department.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    suggested = await Doctor.find({
-      is_active: true,
-      user_id: { $ne: null },
-      $or: [{ department }, { specialization: new RegExp(escaped, 'i') }],
-    })
-      .sort({ full_name: 1 })
-      .limit(20)
-  }
-
-  if (!suggested.length) {
-    suggested = await Doctor.find({ is_active: true, user_id: { $ne: null } })
-      .sort({ full_name: 1 })
-      .limit(20)
-  }
-
-  if (department) {
-    suggested.sort((a, b) => {
-      const aMatch = a.department === department ? 0 : 1
-      const bMatch = b.department === department ? 0 : 1
-      if (aMatch !== bMatch) return aMatch - bMatch
-      return a.full_name.localeCompare(b.full_name)
-    })
-  }
+  const matched = await findDoctorsForDepartment(department, { limit: 20 })
 
   return {
     interview_id: interviewId,
@@ -73,13 +49,19 @@ export async function suggestionsForInterview(interviewId, actor) {
     patient_code: interview.patient_code,
     recommendation,
     suggested_department: department,
-    suggested_doctors: suggested.map((d) => d.toPublicJSON({ withHours: false })),
+    match_mode: matched.match_mode,
+    empty_reason: matched.empty_reason,
+    suggested_doctors: matched.doctors.map((d) => d.toPublicJSON({ withHours: false })),
     disclaimer: DISCLAIMER,
   }
 }
 
-export async function assignDoctor(input, actor) {
-  if (!['admin', 'navigator'].includes(actor.role)) {
+export async function assignDoctor(input, actor, options = {}) {
+  const allowPatientSelf = Boolean(options.allowPatientSelf)
+  const isStaff = ['admin', 'navigator'].includes(actor.role)
+  const isPatient = actor.role === 'patient'
+
+  if (!isStaff && !(allowPatientSelf && isPatient)) {
     throw httpError('Forbidden', 403)
   }
 
@@ -95,6 +77,13 @@ export async function assignDoctor(input, actor) {
   if (!patientId || !mongoose.isValidObjectId(patientId)) errors.patient_id = 'Patient is required.'
   if (!doctorId || !mongoose.isValidObjectId(doctorId)) errors.doctor_id = 'Doctor is required.'
   if (Object.keys(errors).length) throw httpError('Validation failed', 422, errors)
+
+  if (isPatient) {
+    const mine = await Patient.findOne({ user_id: actor._id })
+    if (!mine || String(mine._id) !== String(patientId)) {
+      throw httpError('Forbidden', 403)
+    }
+  }
 
   const patient = await Patient.findById(patientId)
   if (!patient) throw httpError('Patient not found', 404)
@@ -138,9 +127,14 @@ export async function assignDoctor(input, actor) {
         user_id: patient.user_id,
         channel: 'in_app',
         title: 'Doctor assigned',
-        body: `${doctor.full_name} (${dept}) is now your assigned clinician. You can book a visit from Appointments.`,
+        body: isPatient
+          ? `You selected ${doctor.full_name} (${dept}). Your visit is being booked.`
+          : `${doctor.full_name} (${dept}) is now your assigned clinician. You can book a visit from Appointments.`,
         priority: 'urgent',
         show_toast: true,
+        also_email: true,
+        cta_url: '/app/appointments',
+        cta_label: 'View visits',
       })
     }
     if (doctor.user_id) {
@@ -151,6 +145,9 @@ export async function assignDoctor(input, actor) {
         body: `${patient.full_name} (${patient.patient_code || 'patient'}) was assigned to you for ${dept}.`,
         priority: 'urgent',
         show_toast: true,
+        also_email: true,
+        cta_url: '/app/doctor-dashboard',
+        cta_label: 'Open desk',
       })
     }
   } catch {
@@ -181,6 +178,30 @@ export async function findMyActiveAssignment(actor) {
   return mapAssignment(row, {
     doctor_name: doctor?.full_name || null,
     doctor_department: doctor?.department || null,
+    patient_name: patient.full_name,
+    patient_code: patient.patient_code,
+  })
+}
+
+/** Active assignment for a patient — any role that can access that patient. */
+export async function findActiveAssignmentForPatient(patientId, actor) {
+  if (!patientId || !mongoose.isValidObjectId(patientId)) {
+    throw httpError('Patient is required', 422)
+  }
+  const patient = await Patient.findById(patientId)
+  if (!patient) throw httpError('Patient not found', 404)
+  if (!(await canAccessPatient(actor, patient))) throw httpError('Forbidden', 403)
+
+  const row = await Assignment.findOne({ patient_id: patient._id, status: 'active' }).sort({
+    created_at: -1,
+  })
+  if (!row) return null
+
+  const doctor = await Doctor.findById(row.doctor_id)
+  return mapAssignment(row, {
+    doctor_name: doctor?.full_name || null,
+    doctor_department: doctor?.department || null,
+    doctor_code: doctor?.doctor_code || null,
     patient_name: patient.full_name,
     patient_code: patient.patient_code,
   })

@@ -1,5 +1,7 @@
 import { DEMO_ACCOUNTS, ROLE_META, roleForStep } from '../demo/tours'
 import { useDemoTour } from '../context/DemoTourContext'
+import { useLanguage } from '../context/LanguageContext'
+import { dt } from '../data/demoI18n'
 
 function JourneyMap({ stages, currentStage }) {
   const unique = []
@@ -24,12 +26,12 @@ function JourneyMap({ stages, currentStage }) {
   )
 }
 
-function RoleBadge({ roleKey }) {
+function RoleBadge({ roleKey, lang }) {
   const meta = ROLE_META[roleKey] || ROLE_META.system
   return (
     <span className="demo-role-badge" style={{ '--role-color': meta.color }}>
       <span className="demo-role-dot" />
-      Viewing as {meta.label}
+      {dt('viewingAs', lang, { role: meta.label })}
     </span>
   )
 }
@@ -55,12 +57,13 @@ export default function DemoTourOverlay() {
     viewerRole,
     canSwitchRoles,
   } = useDemoTour()
+  const { lang } = useLanguage()
 
   const roleKey = roleForStep(step)
   const roleMeta = ROLE_META[roleKey] || ROLE_META.system
   const account = step?.asRole ? DEMO_ACCOUNTS[step.asRole] : null
   const mapStages = tour?.steps?.map((s) => s.stage).filter(Boolean) || tour?.storyLine || []
-  const viewerLabel = ROLE_META[viewerRole]?.label || 'Guest'
+  const viewerLabel = ROLE_META[viewerRole]?.label || dt('guest', lang)
 
   return (
     <>
@@ -74,44 +77,36 @@ export default function DemoTourOverlay() {
           >
             <div className="demo-panel-head">
               <div>
-                <p className="demo-kicker">Easy story demo</p>
-                <h2 id="demo-picker-title">Watch how CarePilot works</h2>
+                <p className="demo-kicker">{dt('pickerKicker', lang)}</p>
+                <h2 id="demo-picker-title">{dt('pickerTitle', lang)}</h2>
                 <p className="demo-sub">
-                  {canSwitchRoles ? (
-                    <>
-                      You are <strong>{viewerLabel}</strong>. You can open every demo. Full story
-                      changes roles for you. Just press <strong>Next</strong>.
-                    </>
-                  ) : (
-                    <>
-                      You are <strong>{viewerLabel}</strong>. This demo is only for your job. Read
-                      each step. Press <strong>Next</strong> when ready.
-                    </>
-                  )}
+                  {canSwitchRoles
+                    ? dt('pickerSubAdmin', lang, { role: viewerLabel })
+                    : dt('pickerSubRole', lang, { role: viewerLabel })}
                 </p>
               </div>
               <button type="button" className="cp-btn" onClick={closePicker}>
-                Close
+                {dt('close', lang)}
               </button>
             </div>
 
             {canSwitchRoles && (
               <div className="demo-flow-preview" aria-hidden="true">
-                <span>Sick</span>
+                <span>{dt('flowSick', lang)}</span>
                 <span className="demo-flow-arrow">→</span>
-                <span>AI help</span>
+                <span>{dt('flowSuggest', lang)}</span>
                 <span className="demo-flow-arrow">→</span>
-                <span>Doctor</span>
+                <span>{dt('flowBook', lang)}</span>
                 <span className="demo-flow-arrow">→</span>
-                <span>Medicine</span>
+                <span>{dt('flowDoctor', lang)}</span>
                 <span className="demo-flow-arrow">→</span>
-                <span>Pay</span>
+                <span>{dt('flowMedicine', lang)}</span>
+                <span className="demo-flow-arrow">→</span>
+                <span>{dt('flowPay', lang)}</span>
               </div>
             )}
 
-            <p className="demo-pick-label">
-              {canSwitchRoles ? 'Pick a story' : 'Your demo'}
-            </p>
+            <p className="demo-pick-label">{canSwitchRoles ? dt('pickStory', lang) : dt('yourDemo', lang)}</p>
             <div className="demo-tour-grid">
               {tours.map((t) => (
                 <button
@@ -143,8 +138,8 @@ export default function DemoTourOverlay() {
 
             <p className="demo-footnote">
               {canSwitchRoles
-                ? 'Demo logins · Password@123 · patient / doctor / admin / medical @carepilot.local · book prefills after assign'
-                : `Staying signed in as ${viewerLabel}. Press Next to follow along.`}
+                ? dt('footnoteAdmin', lang)
+                : dt('footnoteRole', lang, { role: viewerLabel })}
             </p>
           </div>
         </div>
@@ -161,24 +156,24 @@ export default function DemoTourOverlay() {
           <div className="demo-coach-top">
             <div>
               <p className="demo-kicker">
-                {tour.label} · Step {stepIndex + 1} of {total}
+                {tour.label} · {dt('stepOf', lang, { current: stepIndex + 1, total })}
               </p>
               <h3>{step.title}</h3>
             </div>
             <button type="button" className="cp-btn" onClick={stopTour} disabled={busy}>
-              Exit
+              {dt('exit', lang)}
             </button>
           </div>
 
-          <RoleBadge roleKey={canSwitchRoles ? roleKey : viewerRole || roleKey} />
+          <RoleBadge roleKey={canSwitchRoles ? roleKey : viewerRole || roleKey} lang={lang} />
 
           {busy ? (
-            <p className="demo-switching">Please wait… signing in as {roleMeta.label}</p>
+            <p className="demo-switching">{dt('pleaseWait', lang, { role: roleMeta.label })}</p>
           ) : (
             canSwitchRoles &&
             account && (
               <p className="demo-account-chip">
-                Signed in: <strong>{account.email}</strong>
+                {dt('signedIn', lang)} <strong>{account.email}</strong>
               </p>
             )
           )}
@@ -191,13 +186,13 @@ export default function DemoTourOverlay() {
             <div className="demo-callouts">
               {step.lookFor && (
                 <div className="demo-callout">
-                  <p className="demo-callout-title">Look here</p>
+                  <p className="demo-callout-title">{dt('lookHere', lang)}</p>
                   <p>{step.lookFor}</p>
                 </div>
               )}
               {step.action && (
                 <div className="demo-callout is-action">
-                  <p className="demo-callout-title">What to do</p>
+                  <p className="demo-callout-title">{dt('whatToDo', lang)}</p>
                   <p>{step.action}</p>
                 </div>
               )}
@@ -212,15 +207,15 @@ export default function DemoTourOverlay() {
 
           <div className="demo-actions">
             <button type="button" className="cp-btn" onClick={back} disabled={busy || stepIndex === 0}>
-              Back
+              {dt('back', lang)}
             </button>
             {canSwitchRoles && (
               <button type="button" className="cp-btn" onClick={openPicker} disabled={busy}>
-                Other stories
+                {dt('otherStories', lang)}
               </button>
             )}
             <button type="button" className="cp-btn cp-btn-primary demo-next" onClick={next} disabled={busy}>
-              {isLast ? 'Finish demo' : 'Next →'}
+              {isLast ? dt('finishDemo', lang) : dt('next', lang)}
             </button>
           </div>
         </div>
@@ -231,13 +226,14 @@ export default function DemoTourOverlay() {
 
 export function RunDemoButton({ className = '', variant = 'primary' }) {
   const { openPicker, active } = useDemoTour()
+  const { t } = useLanguage()
   return (
     <button
       type="button"
-      className={`${variant === 'primary' ? 'cp-btn cp-btn-primary' : 'cp-btn'} ${className}`}
+      className={`${variant === 'primary' ? 'cp-btn cp-btn-primary' : 'cp-btn'} cp-demo-btn ${className}`}
       onClick={openPicker}
     >
-      {active ? 'Demo guide' : '▶ Watch demo'}
+      {active ? t('demo').replace('▶ ', '') : t('demo')}
     </button>
   )
 }

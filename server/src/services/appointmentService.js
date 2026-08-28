@@ -4,8 +4,11 @@ import { Appointment } from '../models/Appointment.js'
 import { Doctor } from '../models/Doctor.js'
 import { Patient } from '../models/Patient.js'
 import { canAccessPatient } from './patientService.js'
-import { generateJson, isGeminiConfigured } from '../utils/gemini.js'
+import { generateJsonWithMeta, isLlmConfigured } from '../utils/gemini.js'
 import { applyDoctorIdScope, applyPatientIdScope } from '../utils/scopeFilters.js'
+import { buildTimeSlots, slotKeyFromDate } from '../utils/slotBuilder.js'
+import { paymentStatusMap } from './paymentStatusService.js'
+import { deliverToUser } from './notificationService.js'
 
 function httpError(message, status, errors = null) {
   const err = new Error(message)
@@ -115,8 +118,6 @@ export async function getSlots(actor, doctorId, date) {
 
   const start = String(hours.start_time).slice(0, 5)
   const end = String(hours.end_time).slice(0, 5)
-  let cursor = new Date(`${date}T${start}:00`)
-  const endAt = new Date(`${date}T${end}:00`)
   const now = new Date()
 
   const booked = await Appointment.find({
@@ -131,33 +132,11 @@ export async function getSlots(actor, doctorId, date) {
   const bookedKeys = new Set(
     booked.map((b) => {
       const d = new Date(b.scheduled_at)
-      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+      return slotKeyFromDate(date, d)
     }),
   )
 
-  const slots = []
-  while (cursor < endAt) {
-    const slotEnd = new Date(cursor.getTime() + 30 * 60 * 1000)
-    if (slotEnd > endAt) break
-    const key = `${date} ${pad(cursor.getHours())}:${pad(cursor.getMinutes())}`
-    let available = true
-    let reason = null
-    if (cursor < now) {
-      available = false
-      reason = 'past'
-    } else if (bookedKeys.has(key)) {
-      available = false
-      reason = 'booked'
-    }
-    slots.push({
-      start: `${key}:00`,
-      end: `${date} ${pad(slotEnd.getHours())}:${pad(slotEnd.getMinutes())}:00`,
-      label: cursor.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
-      available,
-      reason,
-    })
-    cursor = slotEnd
-  }
+  const slots = buildTimeSlots({ date, startTime: start, endTime: end, now, bookedKeys })
 
   return {
     doctor: doctor.toPublicJSON({ withHours: false }),
@@ -214,6 +193,14 @@ export async function listAppointments(actor, query = {}) {
     items.push(
       await mapAppointment(row, pMap[row.patient_id.toString()], dMap[row.doctor_id.toString()]),
     )
+  }
+
+  const payMap = await paymentStatusMap({ appointmentIds: rows.map((r) => r._id.toString()) })
+  for (const item of items) {
+    const ps = payMap.by_appointment[item.id]
+    item.fee_payment_status = ps?.status || (item.status === 'completed' && item.fee > 0 ? 'pending' : null)
+    item.fee_payment_number = ps?.payment_number || null
+    item.fee_paid = ps?.status === 'paid'
   }
 
   return {
@@ -275,18 +262,52 @@ export async function bookAppointment(input, actor) {
   if (conflict) throw httpError('Selected slot was just booked', 409)
 
   const appointment_number = await Appointment.nextAppointmentNumber(scheduledAt)
+  const interviewId = String(input.health_interview_id || '').trim()
   const row = await Appointment.create({
     appointment_number,
     patient_id: patientId,
     doctor_id: doctorId,
     booked_by_user_id: actor._id,
+    health_interview_id:
+      interviewId && mongoose.isValidObjectId(interviewId) ? interviewId : null,
     scheduled_at: scheduledAt,
     status: 'scheduled',
     fee: doctor.consultation_fee || 0,
     notes: notes || null,
   })
 
-  return mapAppointment(row, patient, doctor)
+  const mapped = await mapAppointment(row, patient, doctor)
+  try {
+    const when = mapped.scheduled_at
+    if (patient.user_id) {
+      await deliverToUser({
+        user_id: patient.user_id,
+        channel: 'in_app',
+        title: 'Visit booked',
+        body: `Your visit ${appointment_number} with ${doctor.full_name} is scheduled for ${when}.`,
+        priority: 'normal',
+        also_email: true,
+        cta_url: '/app/appointments',
+        cta_label: 'View visits',
+      })
+    }
+    if (doctor.user_id) {
+      await deliverToUser({
+        user_id: doctor.user_id,
+        channel: 'in_app',
+        title: 'New visit booked',
+        body: `${patient.full_name} booked ${appointment_number} on ${when}.`,
+        priority: 'normal',
+        also_email: true,
+        cta_url: '/app/doctor-dashboard',
+        cta_label: 'Open desk',
+      })
+    }
+  } catch {
+    // never fail booking for notify errors
+  }
+
+  return mapped
 }
 
 async function rewriteDiscussion(raw) {
@@ -295,12 +316,12 @@ async function rewriteDiscussion(raw) {
     return { summary: null, source: 'none' }
   }
 
-  if (isGeminiConfigured()) {
-    const json = await generateJson(
+  if (isLlmConfigured()) {
+    const meta = await generateJsonWithMeta(
       `Rewrite these clinician visit notes into a short clinical discussion summary. Never diagnose a new disease. Return JSON {"summary":"..."}.\n\nNotes:\n${text}`,
     )
-    if (json?.summary) {
-      return { summary: String(json.summary).trim(), source: 'gemini' }
+    if (meta.data?.summary) {
+      return { summary: String(meta.data.summary).trim(), source: meta.provider || 'gemini' }
     }
   }
 
@@ -333,6 +354,72 @@ export async function cancelAppointment(id, actor) {
   row.status = 'cancelled'
   await row.save()
   return mapAppointment(row, patient, doctor)
+}
+
+export async function rescheduleAppointment(id, actor, input = {}) {
+  const { row, patient, doctor } = await loadOwnedAppointment(id, actor)
+  if (row.status !== 'scheduled') {
+    throw httpError('Only scheduled appointments can be rescheduled', 422)
+  }
+
+  const scheduledAt = parseScheduledAt(input.scheduled_at)
+  if (!scheduledAt) {
+    throw httpError('Validation failed', 422, { scheduled_at: 'A valid scheduled time is required.' })
+  }
+
+  const doctorId = row.doctor_id.toString()
+  const date = formatDateOnly(scheduledAt)
+  const slotsData = await getSlots(actor, doctorId, date)
+  const key = formatDateTime(scheduledAt).slice(0, 16)
+  const match = (slotsData.slots || []).find((s) => s.start.slice(0, 16) === key && s.available)
+  if (!match) throw httpError('Selected slot is not available', 409)
+
+  const conflict = await Appointment.findOne({
+    _id: { $ne: row._id },
+    doctor_id: doctorId,
+    status: 'scheduled',
+    scheduled_at: scheduledAt,
+  })
+  if (conflict) throw httpError('Selected slot was just booked', 409)
+
+  const previous = formatDateTime(row.scheduled_at)
+  row.scheduled_at = scheduledAt
+  if (input.notes !== undefined) {
+    row.notes = String(input.notes || '').trim() || row.notes
+  }
+  await row.save()
+
+  const mapped = await mapAppointment(row, patient, doctor)
+  try {
+    const when = mapped.scheduled_at
+    if (patient.user_id) {
+      await deliverToUser({
+        user_id: patient.user_id,
+        channel: 'in_app',
+        title: 'Visit rescheduled',
+        body: `Visit ${mapped.appointment_number} moved from ${previous} to ${when}.`,
+        priority: 'normal',
+        also_email: true,
+        cta_url: '/app/appointments',
+        cta_label: 'View visits',
+      })
+    }
+    if (doctor.user_id) {
+      await deliverToUser({
+        user_id: doctor.user_id,
+        channel: 'in_app',
+        title: 'Visit rescheduled',
+        body: `${patient.full_name}: ${mapped.appointment_number} moved to ${when}.`,
+        priority: 'normal',
+        also_email: true,
+        cta_url: '/app/doctor-dashboard',
+        cta_label: 'Open desk',
+      })
+    }
+  } catch {
+    /* notify best-effort */
+  }
+  return mapped
 }
 
 export async function markNoShow(id, actor) {
@@ -384,6 +471,11 @@ export async function completeAppointment(id, actor, input = {}) {
   }
   if (input.revisit_notes !== undefined) {
     row.revisit_notes = String(input.revisit_notes || '').trim() || null
+  }
+
+  // Refresh consultation fee from doctor at complete time (bill uses this amount).
+  if (doctor && doctor.consultation_fee != null) {
+    row.fee = Math.max(0, Number(doctor.consultation_fee) || 0)
   }
 
   await row.save()

@@ -253,7 +253,7 @@ export default function FollowUpsPage() {
               <option value="">Select issued prescription...</option>
               {prescriptions.map((rx) => (
                 <option key={rx.id} value={rx.id}>
-                  {rx.prescription_number} — {rx.patient_name}
+                  {rx.prescription_number} - {rx.patient_name}
                 </option>
               ))}
             </select>
@@ -280,7 +280,7 @@ export default function FollowUpsPage() {
               <option value="">Select appointment...</option>
               {appointments.map((a) => (
                 <option key={a.id} value={a.id}>
-                  {a.appointment_number} — {a.patient_name || a.scheduled_at}
+                  {a.appointment_number} - {a.patient_name || a.scheduled_at}
                 </option>
               ))}
             </select>
@@ -311,7 +311,7 @@ export default function FollowUpsPage() {
               <option value="">Patient...</option>
               {patients.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.patient_code} — {p.full_name}
+                  {p.patient_code} - {p.full_name}
                 </option>
               ))}
             </select>
@@ -490,19 +490,6 @@ export default function FollowUpsPage() {
           </div>
         )}
       </section>
-
-      <style>{`
-        .field {
-          border-radius: 0.5rem;
-          border: 1px solid rgb(51 65 85);
-          background: rgb(2 6 23);
-          padding: 0.5rem 0.75rem;
-          font-size: 0.875rem;
-          outline: none;
-          width: 100%;
-        }
-        .field:focus { border-color: rgb(20 184 166); }
-      `}</style>
     </main>
   )
 }

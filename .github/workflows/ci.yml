@@ -1,0 +1,70 @@
+name: CarePilot CI
+
+on:
+  push:
+    branches: [main, master, develop]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      mongodb:
+        image: mongo:7
+        ports:
+          - 27017:27017
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            server/package-lock.json
+            client/package-lock.json
+
+      - name: Install server dependencies
+        working-directory: server
+        run: npm ci
+
+      - name: Install client dependencies
+        working-directory: client
+        run: npm ci
+
+      - name: Server unit tests
+        working-directory: server
+        env:
+          JWT_SECRET: ci-test-jwt-secret
+          MONGODB_URI: mongodb://127.0.0.1:27017/carepilot-ci
+          RAZORPAY_KEY_ID: rzp_test_ci
+          RAZORPAY_KEY_SECRET: ci_secret
+        run: npm test
+
+      - name: Seed database
+        working-directory: server
+        env:
+          MONGODB_URI: mongodb://127.0.0.1:27017/carepilot-ci
+          JWT_SECRET: ci-test-jwt-secret
+        run: npm run seed
+
+      - name: Build client
+        working-directory: client
+        run: npm run build
+
+      - name: Start API server
+        working-directory: server
+        env:
+          PORT: 5000
+          MONGODB_URI: mongodb://127.0.0.1:27017/carepilot-ci
+          JWT_SECRET: ci-test-jwt-secret
+          CLIENT_ORIGIN: http://localhost:5180
+        run: |
+          npm start &
+          npx --yes wait-on http://127.0.0.1:5000/api/health --timeout 60000
+
+      - name: Parity QA
+        env:
+          API_URL: http://127.0.0.1:5000
+        run: node scripts/parity-qa.mjs

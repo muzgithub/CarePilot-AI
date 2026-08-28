@@ -127,13 +127,13 @@ export default function PatientsPage() {
                     <td className="px-4 py-3 font-mono text-xs text-teal-300">{p.patient_code}</td>
                     <td className="px-4 py-3">{p.full_name}</td>
                     <td className="px-4 py-3 text-slate-400">{p.email}</td>
-                    <td className="px-4 py-3 text-slate-400">{p.phone || '—'}</td>
+                    <td className="px-4 py-3 text-slate-400">{p.phone || '-'}</td>
                     <td className="px-4 py-3">{p.blood_group}</td>
                     <td className="px-4 py-3">
                       <span
                         className={`rounded px-2 py-0.5 text-xs ${
                           p.is_active
-                            ? 'bg-teal-500/15 text-teal-300'
+                            ? 'cp-teal-chip'
                             : 'bg-slate-700 text-slate-300'
                         }`}
                       >
@@ -141,14 +141,37 @@ export default function PatientsPage() {
                       </span>
                     </td>
                     <td className="px-4 py-3">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <Link
                           to={`/app/patients/${p.id}`}
                           className="text-teal-400 hover:underline"
                         >
-                          Edit
+                          {user?.role === 'doctor' ? 'Details' : 'Edit'}
                         </Link>
-                        {isStaff && (
+                        {['admin', 'navigator', 'doctor'].includes(user?.role) && (
+                          <Link
+                            to={`/app/health-interviews?patient_id=${p.id}`}
+                            className="text-teal-400 hover:underline"
+                          >
+                            Symptoms
+                          </Link>
+                        )}
+                        {user?.role === 'doctor' && (
+                          <Link
+                            to={`/app/doctor-dashboard`}
+                            onClick={() => {
+                              try {
+                                sessionStorage.setItem('cp_doctor_selected_patient', p.id)
+                              } catch {
+                                /* ignore */
+                              }
+                            }}
+                            className="text-teal-400 hover:underline"
+                          >
+                            Desk
+                          </Link>
+                        )}
+                        {isStaff && user?.role !== 'doctor' && (
                           <button
                             type="button"
                             disabled={deletingId === p.id}

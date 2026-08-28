@@ -30,6 +30,11 @@ const lifestyleAnalysisSchema = new mongoose.Schema(
     insights: { type: Array, default: [] },
     recommendations: { type: Array, default: [] },
     summary_text: { type: String, default: '' },
+    source: {
+      type: String,
+      enum: ['gemini', 'groq', 'rules'],
+      default: 'rules',
+    },
   },
   {
     timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' },
@@ -48,6 +53,7 @@ lifestyleAnalysisSchema.methods.toPublicJSON = function toPublicJSON(disclaimer)
     insights: this.insights,
     recommendations: this.recommendations,
     summary_text: this.summary_text,
+    source: this.source || 'rules',
     disclaimer,
     created_at: this.created_at,
     updated_at: this.updated_at,

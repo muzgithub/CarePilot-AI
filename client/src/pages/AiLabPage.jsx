@@ -30,7 +30,7 @@ export default function AiLabPage() {
         <h1 className="text-2xl font-semibold">AI routing scoreboard</h1>
         <p className="mt-2 max-w-3xl text-slate-400">
           Labeled symptom → department cases. Compare rule engine vs Gemini against gold navigation
-          labels. Not a diagnosis model — care routing accuracy only.
+          labels. Not a diagnosis model - care routing accuracy only.
         </p>
         <p className="mt-1 text-xs text-slate-500">Signed in as {user?.role}</p>
       </div>
@@ -50,7 +50,7 @@ export default function AiLabPage() {
           disabled={loading}
           className="rounded-lg bg-teal-500 px-4 py-2 text-sm font-medium text-slate-950 hover:bg-teal-400 disabled:opacity-60"
         >
-          {loading ? 'Scoring cases…' : 'Run evaluation'}
+          {loading ? 'Scoring cases...' : 'Run evaluation'}
         </button>
       </div>
 
@@ -116,7 +116,7 @@ export default function AiLabPage() {
                     {c.gemini ? (
                       <DeptCell dept={c.gemini.department} ok={c.gemini.match_gold} />
                     ) : (
-                      <span className="text-slate-600">—</span>
+                      <span className="text-slate-600">-</span>
                     )}
                   </td>
                 </tr>

@@ -7,9 +7,20 @@ import { Patient } from '../models/Patient.js'
 import { Payment } from '../models/Payment.js'
 import { PharmacyOrder } from '../models/PharmacyOrder.js'
 import { Prescription } from '../models/Prescription.js'
+import { PaymentCheckout } from '../models/PaymentCheckout.js'
+import { User } from '../models/User.js'
 import { deliverToUser, notifyAdmins } from './notificationService.js'
 import { canAccessPatient } from './patientService.js'
 import { applyPatientIdScope } from '../utils/scopeFilters.js'
+import {
+  createRazorpayOrder,
+  isRazorpayConfigured,
+  razorpayPublicConfig,
+  verifyRazorpaySignature,
+} from '../utils/razorpay.js'
+import { auditFromPayment } from './paymentAuditService.js'
+import { emailPaymentReceipt } from './paymentPayLinkService.js'
+import { notifyCombinedPayNudge } from './paymentCronService.js'
 
 function httpError(message, status, errors = null) {
   const err = new Error(message)
@@ -19,25 +30,47 @@ function httpError(message, status, errors = null) {
 }
 
 async function mapPayment(row) {
-  const [patient, appointment, order] = await Promise.all([
+  const [patient, appointment, order, receiver] = await Promise.all([
     row.patient_id ? Patient.findById(row.patient_id) : null,
     row.appointment_id ? Appointment.findById(row.appointment_id) : null,
     row.pharmacy_order_id ? PharmacyOrder.findById(row.pharmacy_order_id) : null,
+    row.received_by_user_id ? User.findById(row.received_by_user_id).select('full_name role') : null,
   ])
   let prescription = null
   if (order?.prescription_id) {
     prescription = await Prescription.findById(order.prescription_id)
   }
 
+  let doctorName = null
+  if (appointment?.doctor_id) {
+    const doc = await Doctor.findById(appointment.doctor_id)
+    doctorName = doc?.full_name || null
+  }
+
+  const billType = row.appointment_id
+    ? 'doctor_fee'
+    : row.pharmacy_order_id
+      ? 'medicine_fee'
+      : 'other'
+  const billLabel =
+    billType === 'doctor_fee'
+      ? 'Doctor fee'
+      : billType === 'medicine_fee'
+        ? 'Medicine fee'
+        : 'Other'
+
   return {
     id: row._id.toString(),
     payment_number: row.payment_number,
+    bill_type: billType,
+    bill_label: billLabel,
     patient_id: row.patient_id ? row.patient_id.toString() : null,
     patient_name: patient?.full_name || null,
     patient_code: patient?.patient_code || null,
     patient_user_id: patient?.user_id ? patient.user_id.toString() : null,
     appointment_id: row.appointment_id ? row.appointment_id.toString() : null,
     appointment_number: appointment?.appointment_number || null,
+    doctor_name: doctorName,
     pharmacy_order_id: row.pharmacy_order_id ? row.pharmacy_order_id.toString() : null,
     pharmacy_order_number: order?.order_number || null,
     prescription_id: prescription?._id ? prescription._id.toString() : order?.prescription_id?.toString() || null,
@@ -50,20 +83,31 @@ async function mapPayment(row) {
     paid_at: row.paid_at,
     created_at: row.created_at,
     created_by_user_id: row.created_by_user_id ? row.created_by_user_id.toString() : null,
+    batch_group_id: row.batch_group_id || null,
+    payment_channel: row.payment_channel || 'simulated',
+    received_by_user_id: row.received_by_user_id ? row.received_by_user_id.toString() : null,
+    received_by_name: receiver?.full_name || null,
+    received_by_role: receiver?.role || null,
+    gateway_order_id: row.gateway_order_id || null,
+    gateway_payment_id: row.gateway_payment_id || null,
+    manual_note: row.manual_note || null,
   }
 }
 
 function canAccess(actor, payment) {
-  if (['admin', 'navigator'].includes(actor.role)) return true
+  if (['admin', 'navigator', 'medical'].includes(actor.role)) return true
   if (actor.role === 'patient') {
     return payment.patient_user_id && String(payment.patient_user_id) === String(actor._id)
   }
   return false
 }
 
-async function assertPaymentActor(actor, patientId) {
+async function assertPaymentActor(actor, patientId, { allowMedical = false } = {}) {
   if (['admin', 'navigator'].includes(actor.role)) return
-  if (actor.role === 'medical') throw httpError('Forbidden', 403)
+  if (actor.role === 'medical') {
+    if (!allowMedical) throw httpError('Forbidden', 403)
+    return
+  }
   if (actor.role === 'patient') {
     const patient = await Patient.findById(patientId)
     if (!patient || String(patient.user_id) !== String(actor._id)) throw httpError('Forbidden', 403)
@@ -113,6 +157,9 @@ async function notifyPending(payment, label) {
       title: 'Payment pending',
       body: `Please pay ₹${amount} for ${label}. Open Payments to complete checkout.`,
       priority: 'urgent',
+      also_email: true,
+      cta_url: '/app/payments',
+      cta_label: 'Pay now',
     })
   }
   const who = payment.patient_name || 'A patient'
@@ -126,6 +173,18 @@ async function notifyPending(payment, label) {
 async function notifyPaid(payment) {
   if (!payment) return
   const amount = Number(payment.amount || 0).toFixed(2)
+  if (payment.patient_user_id) {
+    await deliverToUser({
+      user_id: payment.patient_user_id,
+      channel: 'in_app',
+      title: 'Payment received',
+      body: `Thank you. We received ₹${amount} for ${payment.payment_number || 'your bill'}.`,
+      priority: 'normal',
+      also_email: true,
+      cta_url: '/app/payments',
+      cta_label: 'View payments',
+    })
+  }
   await notifyAdmins(
     'Payment received',
     `${payment.patient_name || 'Patient'} paid ₹${amount} (${payment.payment_number || ''}).`,
@@ -139,10 +198,12 @@ export async function listPayments(actor, query = {}) {
   const filter = {}
 
   if (actor.role === 'medical') {
-    throw httpError('Forbidden', 403)
-  }
-
-  if (actor.role === 'patient') {
+    // Pharmacy desk: medicine fees + pending doctor fees for walk-in collection
+    filter.$or = [
+      { pharmacy_order_id: { $ne: null } },
+      { status: 'pending', appointment_id: { $ne: null } },
+    ]
+  } else if (actor.role === 'patient') {
     await applyPatientIdScope(actor, filter, query.patient_id)
   } else if (actor.role === 'doctor') {
     const { doctorAccessiblePatientIds } = await import('./patientService.js')
@@ -222,12 +283,13 @@ export async function listPayable(actor) {
     patientFilter.patient_id = { $in: ids }
   }
 
+  // Doctor fee only after visit is completed (not at booking).
   const appointments = await Appointment.find({
     ...patientFilter,
-    status: { $in: ['scheduled', 'completed'] },
+    status: 'completed',
     fee: { $gt: 0 },
   })
-    .sort({ scheduled_at: -1 })
+    .sort({ completed_at: -1, scheduled_at: -1 })
     .limit(30)
 
   const apptItems = []
@@ -237,20 +299,24 @@ export async function listPayable(actor) {
       Patient.findById(a.patient_id),
       Doctor.findById(a.doctor_id),
     ])
+    const doctorName = doctor?.full_name || 'doctor'
     apptItems.push({
       type: 'appointment',
+      bill_type: 'doctor_fee',
+      bill_label: 'Doctor fee',
       appointment_id: a._id.toString(),
       pharmacy_order_id: null,
       label: a.appointment_number,
-      description: `Consultation with ${doctor?.full_name || 'doctor'}`,
+      description: `Doctor fee · consultation with ${doctorName}`,
       amount: Math.round(Number(a.fee || 0) * 100) / 100,
       patient_id: a.patient_id.toString(),
       patient_name: patient?.full_name || null,
       patient_code: patient?.patient_code || null,
-      when: a.scheduled_at,
+      when: a.completed_at || a.scheduled_at,
     })
   }
 
+  // Medicine fee after pharmacy order exists (created on dispense / give medicines).
   const orders = await PharmacyOrder.find({
     ...patientFilter,
     status: { $in: ['pending', 'fulfilled'] },
@@ -263,12 +329,20 @@ export async function listPayable(actor) {
   for (const o of orders) {
     if (await isPaid('pharmacy_order_id', o._id)) continue
     const patient = await Patient.findById(o.patient_id)
+    let rxLabel = o.order_number
+    if (o.prescription_id) {
+      const rx = await Prescription.findById(o.prescription_id)
+      if (rx?.prescription_number) rxLabel = rx.prescription_number
+    }
+    const itemCount = Array.isArray(o.items) ? o.items.length : 0
     orderItems.push({
       type: 'pharmacy_order',
+      bill_type: 'medicine_fee',
+      bill_label: 'Medicine fee',
       appointment_id: null,
       pharmacy_order_id: o._id.toString(),
       label: o.order_number,
-      description: `Pharmacy order (${o.status})`,
+      description: `Medicine fee · ${rxLabel}${itemCount ? ` · ${itemCount} item(s)` : ''} (${o.status})`,
       amount: Math.round(Number(o.total_amount || 0) * 100) / 100,
       patient_id: o.patient_id.toString(),
       patient_name: patient?.full_name || null,
@@ -278,7 +352,9 @@ export async function listPayable(actor) {
   }
 
   return {
-    items: [...apptItems, ...orderItems],
+    items: [...apptItems, ...orderItems].sort(
+      (a, b) => new Date(b.when || 0).getTime() - new Date(a.when || 0).getTime(),
+    ),
     methods: ['upi', 'card', 'cash'],
     disclaimer: DISCLAIMER,
   }
@@ -296,21 +372,43 @@ export async function findPayment(id, actor) {
   }
   payment.disclaimer = DISCLAIMER
   payment.success = payment.status === 'paid'
+  if (payment.batch_group_id) {
+    const siblings = await Payment.find({
+      batch_group_id: payment.batch_group_id,
+      status: 'paid',
+    }).sort({ created_at: 1 })
+    payment.batch_payments = await Promise.all(siblings.map((r) => mapPayment(r)))
+    payment.batch_total = payment.batch_payments.reduce((s, p) => s + Number(p.amount || 0), 0)
+    payment.is_combined = payment.batch_payments.length > 1
+  } else {
+    payment.batch_payments = null
+    payment.batch_total = null
+    payment.is_combined = false
+  }
   return payment
 }
 
 export async function simulatePayment(input, actor) {
-  if (actor.role === 'medical') throw httpError('Forbidden', 403)
+  const payment = await payOnePayableItem(input, actor, { notify: true })
+  return payment
+}
+
+function normalizePayableTarget(raw) {
+  const appointmentId =
+    raw.appointment_id && mongoose.isValidObjectId(raw.appointment_id) ? raw.appointment_id : null
+  const orderId =
+    raw.pharmacy_order_id && mongoose.isValidObjectId(raw.pharmacy_order_id)
+      ? raw.pharmacy_order_id
+      : null
+  return { appointmentId, orderId }
+}
+
+async function payOnePayableItem(input, actor, { batchGroupId = null, notify = true, allowMedical = false } = {}) {
+  if (actor.role === 'medical' && !allowMedical) throw httpError('Forbidden', 403)
 
   const method = String(input.method || '').toLowerCase()
-  const appointmentId =
-    input.appointment_id && mongoose.isValidObjectId(input.appointment_id)
-      ? input.appointment_id
-      : null
-  const orderId =
-    input.pharmacy_order_id && mongoose.isValidObjectId(input.pharmacy_order_id)
-      ? input.pharmacy_order_id
-      : null
+  const paymentChannel = input.payment_channel || 'simulated'
+  const { appointmentId, orderId } = normalizePayableTarget(input)
   const forceFail = Boolean(input.force_fail)
 
   const errors = {}
@@ -329,7 +427,7 @@ export async function simulatePayment(input, actor) {
   if (appointmentId) {
     const appointment = await Appointment.findById(appointmentId)
     if (!appointment) throw httpError('Appointment not found', 404)
-    await assertPaymentActor(actor, appointment.patient_id)
+    await assertPaymentActor(actor, appointment.patient_id, { allowMedical })
     amount = Number(appointment.fee || 0)
     patientId = appointment.patient_id
     if (await isPaid('appointment_id', appointmentId)) throw httpError('Already paid', 409)
@@ -337,7 +435,7 @@ export async function simulatePayment(input, actor) {
   } else {
     const order = await PharmacyOrder.findById(orderId)
     if (!order) throw httpError('Pharmacy order not found', 404)
-    await assertPaymentActor(actor, order.patient_id)
+    await assertPaymentActor(actor, order.patient_id, { allowMedical })
     amount = Number(order.total_amount || 0)
     patientId = order.patient_id
     if (await isPaid('pharmacy_order_id', orderId)) throw httpError('Already paid', 409)
@@ -346,21 +444,44 @@ export async function simulatePayment(input, actor) {
 
   if (amount <= 0) throw httpError('Nothing to pay', 400)
 
-  const reference = buildReference(method, input)
+  const reference =
+    paymentChannel === 'razorpay' && input.gateway_payment_id
+      ? `Razorpay:${input.gateway_payment_id}`
+      : paymentChannel === 'manual'
+        ? `Manual:${method.toUpperCase()}`
+        : buildReference(method, input)
   const status = forceFail ? 'failed' : 'paid'
   const paidAt = status === 'paid' ? new Date() : null
-  const notes = forceFail ? 'Simulated failure' : 'Simulated payment'
+  const notes = batchGroupId
+    ? `Combined checkout · batch ${batchGroupId}`
+    : input.manual_note
+      ? String(input.manual_note)
+      : paymentChannel === 'manual'
+        ? `Manual collection by staff`
+        : paymentChannel === 'razorpay'
+          ? 'Razorpay online payment'
+          : forceFail
+            ? 'Simulated failure'
+            : 'Simulated payment'
 
   let id
+  const shared = {
+    method,
+    reference,
+    status,
+    paid_at: paidAt,
+    notes,
+    amount: Math.round(amount * 100) / 100,
+    batch_group_id: batchGroupId || null,
+    payment_channel: paymentChannel,
+    received_by_user_id: input.received_by_user_id || null,
+    gateway_order_id: input.gateway_order_id || null,
+    gateway_payment_id: input.gateway_payment_id || null,
+    manual_note: input.manual_note || null,
+  }
+
   if (pendingId) {
-    await Payment.findByIdAndUpdate(pendingId, {
-      method,
-      reference,
-      status,
-      paid_at: paidAt,
-      notes,
-      amount: Math.round(amount * 100) / 100,
-    })
+    await Payment.findByIdAndUpdate(pendingId, shared)
     id = pendingId
   } else {
     const row = await Payment.create({
@@ -368,39 +489,380 @@ export async function simulatePayment(input, actor) {
       patient_id: patientId,
       appointment_id: appointmentId,
       pharmacy_order_id: orderId,
-      amount: Math.round(amount * 100) / 100,
-      method,
-      reference,
-      status,
       created_by_user_id: actor._id,
-      paid_at: paidAt,
-      notes,
+      ...shared,
     })
     id = row._id.toString()
   }
 
   const payment = await findPayment(id, actor)
-  if (payment && status === 'paid') {
+  if (payment && status === 'paid' && notify) {
     try {
       await notifyPaid(payment)
+      await emailPaymentReceipt(payment)
+      if (paymentChannel === 'manual') {
+        await auditFromPayment(payment, 'manual_collect', actor)
+      } else if (paymentChannel === 'razorpay') {
+        await auditFromPayment(payment, 'razorpay_verify', actor, {
+          gateway_order_id: input.gateway_order_id,
+          gateway_payment_id: input.gateway_payment_id,
+        })
+      } else {
+        await auditFromPayment(payment, 'simulated', actor)
+      }
+      if (payment.patient_user_id) {
+        await notifyCombinedPayNudge(payment.patient_user_id, payment.patient_name)
+      }
     } catch {
-      // never break payment
+      /* never break payment */
     }
   }
   return payment
 }
 
-/** Create a pending payment bill + notify patient and admin (idempotent). */
+/** Pay multiple bills in one checkout (same patient). */
+export async function simulateBatchPayment(input, actor) {
+  if (actor.role === 'medical') throw httpError('Forbidden', 403)
+
+  const method = String(input.method || '').toLowerCase()
+  const items = Array.isArray(input.items) ? input.items : []
+  const forceFail = Boolean(input.force_fail)
+
+  const errors = {}
+  if (!['upi', 'card', 'cash'].includes(method)) {
+    errors.method = 'Method must be upi, card, or cash.'
+  }
+  if (!items.length) errors.items = 'Select at least one bill to pay.'
+  if (items.length > 15) errors.items = 'Too many bills in one checkout (max 15).'
+  if (Object.keys(errors).length) throw httpError('Validation failed', 422, errors)
+
+  const batchGroupId = crypto.randomUUID()
+  const payments = []
+  let patientId = null
+
+  for (let i = 0; i < items.length; i += 1) {
+    const item = items[i]
+    const payload = {
+      method,
+      force_fail: forceFail,
+      ...(method === 'upi' ? { upi_id: input.upi_id } : {}),
+      ...(method === 'card' ? { card_last4: input.card_last4 } : {}),
+      ...item,
+    }
+    const payment = await payOnePayableItem(payload, actor, {
+      batchGroupId,
+      notify: false,
+    })
+    if (patientId && payment.patient_id && String(patientId) !== String(payment.patient_id)) {
+      throw httpError('All bills in a combined payment must belong to the same patient', 422, {
+        items: 'Mixed patients are not allowed in one checkout.',
+      })
+    }
+    patientId = payment.patient_id
+    payments.push(payment)
+  }
+
+  const total = payments.reduce((sum, p) => sum + Number(p.amount || 0), 0)
+  if (payments.length && payments[0].status === 'paid') {
+    try {
+      await notifyAdmins(
+        'Combined payment received',
+        `${payments[0].patient_name || 'Patient'} paid ₹${total.toFixed(2)} (${payments.length} bill(s)).`,
+        'normal',
+      )
+      if (payments[0].patient_user_id) {
+        await deliverToUser({
+          user_id: payments[0].patient_user_id,
+          channel: 'in_app',
+          title: 'Combined payment successful',
+          body: `Thank you. We received ₹${total.toFixed(2)} for ${payments.length} bill(s).`,
+          priority: 'normal',
+          also_email: true,
+          cta_url: '/app/payments',
+          cta_label: 'View payments',
+        })
+      }
+    } catch {
+      /* optional */
+    }
+  }
+
+  return {
+    batch_group_id: batchGroupId,
+    payments,
+    total: Math.round(total * 100) / 100,
+    payment_count: payments.length,
+    patient_id: patientId,
+    patient_name: payments[0]?.patient_name || null,
+    patient_code: payments[0]?.patient_code || null,
+    method,
+    paid_at: payments[0]?.paid_at || null,
+    disclaimer: DISCLAIMER,
+  }
+}
+
+export function paymentGatewayConfig() {
+  return {
+    ...razorpayPublicConfig(),
+    simulated_fallback: !isRazorpayConfigured(),
+  }
+}
+
+async function resolvePayableItems(items, actor) {
+  if (!Array.isArray(items) || !items.length) {
+    throw httpError('Validation failed', 422, { items: 'Select at least one bill.' })
+  }
+  const resolved = []
+  let patientId = null
+  for (const raw of items) {
+    const { appointmentId, orderId } = normalizePayableTarget(raw)
+    if ((appointmentId ? 1 : 0) + (orderId ? 1 : 0) !== 1) {
+      throw httpError('Validation failed', 422, { items: 'Each bill must reference one target.' })
+    }
+    let amount = 0
+    let pid = null
+    let label = null
+    if (appointmentId) {
+      const appointment = await Appointment.findById(appointmentId)
+      if (!appointment) throw httpError('Appointment not found', 404)
+      await assertPaymentActor(actor, appointment.patient_id)
+      amount = Number(appointment.fee || 0)
+      pid = appointment.patient_id
+      label = appointment.appointment_number
+      if (await isPaid('appointment_id', appointmentId)) throw httpError('Already paid', 409)
+    } else {
+      const order = await PharmacyOrder.findById(orderId)
+      if (!order) throw httpError('Pharmacy order not found', 404)
+      await assertPaymentActor(actor, order.patient_id)
+      amount = Number(order.total_amount || 0)
+      pid = order.patient_id
+      label = order.order_number
+      if (await isPaid('pharmacy_order_id', orderId)) throw httpError('Already paid', 409)
+    }
+    if (patientId && String(patientId) !== String(pid)) {
+      throw httpError('All bills must belong to the same patient', 422)
+    }
+    patientId = pid
+    if (amount <= 0) throw httpError('Nothing to pay', 400)
+    resolved.push({
+      appointment_id: appointmentId,
+      pharmacy_order_id: orderId,
+      amount: Math.round(amount * 100) / 100,
+      label,
+    })
+  }
+  return { items: resolved, patientId, total: resolved.reduce((s, i) => s + i.amount, 0) }
+}
+
+/** Create Razorpay order for patient online checkout (test or live keys). */
+export async function createPaymentGatewayOrder(input, actor) {
+  if (actor.role === 'medical') throw httpError('Forbidden', 403)
+  if (!isRazorpayConfigured()) {
+    throw httpError('Razorpay is not configured. Add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET to .env', 503)
+  }
+
+  const { items, patientId, total } = await resolvePayableItems(input.items, actor)
+  const batchGroupId = items.length > 1 ? crypto.randomUUID() : null
+  const totalPaise = Math.round(total * 100)
+  const receipt = `CP-${Date.now()}`.slice(0, 40)
+
+  const order = await createRazorpayOrder({
+    amountPaise: totalPaise,
+    receipt,
+    notes: {
+      patient_id: String(patientId),
+      bill_count: String(items.length),
+    },
+  })
+
+  await PaymentCheckout.create({
+    razorpay_order_id: order.id,
+    patient_id: patientId,
+    items,
+    total_amount: total,
+    total_paise: totalPaise,
+    batch_group_id: batchGroupId,
+    created_by_user_id: actor._id,
+    status: 'created',
+  })
+
+  const patient = await Patient.findById(patientId).select('full_name email phone')
+
+  return {
+    order_id: order.id,
+    amount: total,
+    amount_paise: totalPaise,
+    currency: order.currency || 'INR',
+    batch_group_id: batchGroupId,
+    patient: {
+      name: patient?.full_name || 'Patient',
+      email: patient?.email || undefined,
+      contact: patient?.phone || undefined,
+    },
+    gateway: razorpayPublicConfig(),
+    disclaimer: DISCLAIMER,
+  }
+}
+
+/** Verify Razorpay payment and mark bill(s) paid. */
+export async function verifyPaymentGateway(input, actor) {
+  if (actor.role === 'medical') throw httpError('Forbidden', 403)
+
+  const orderId = String(input.razorpay_order_id || '').trim()
+  const paymentId = String(input.razorpay_payment_id || '').trim()
+  const signature = String(input.razorpay_signature || '').trim()
+
+  if (!orderId || !paymentId || !signature) {
+    throw httpError('Validation failed', 422, {
+      gateway: 'razorpay_order_id, razorpay_payment_id, and razorpay_signature are required.',
+    })
+  }
+
+  if (!verifyRazorpaySignature({ orderId, paymentId, signature })) {
+    throw httpError('Invalid payment signature', 400)
+  }
+
+  const session = await PaymentCheckout.findOne({ razorpay_order_id: orderId })
+  if (!session) throw httpError('Checkout session not found', 404)
+  if (session.status === 'paid') {
+    const existing = await Payment.findOne({ gateway_order_id: orderId }).sort({ created_at: -1 })
+    if (existing) {
+      const payment = await findPayment(existing._id.toString(), actor)
+      return { payments: payment.batch_payments || [payment], batch_group_id: session.batch_group_id, total: session.total_amount, payment }
+    }
+  }
+
+  const payments = []
+  for (const item of session.items) {
+    const payload = {
+      method: String(input.method || 'upi').toLowerCase(),
+      payment_channel: 'razorpay',
+      gateway_order_id: orderId,
+      gateway_payment_id: paymentId,
+      ...(item.appointment_id
+        ? { appointment_id: item.appointment_id.toString() }
+        : { pharmacy_order_id: item.pharmacy_order_id.toString() }),
+    }
+    const payment = await payOnePayableItem(payload, actor, {
+      batchGroupId: session.batch_group_id,
+      notify: false,
+    })
+    payments.push(payment)
+  }
+
+  session.status = 'paid'
+  await session.save()
+
+  const total = payments.reduce((s, p) => s + Number(p.amount || 0), 0)
+  if (payments[0]?.patient_user_id) {
+    try {
+      await deliverToUser({
+        user_id: payments[0].patient_user_id,
+        channel: 'in_app',
+        title: 'Payment successful',
+        body: `Thank you. Razorpay payment of ₹${total.toFixed(2)} received.`,
+        priority: 'normal',
+        also_email: true,
+        cta_url: `/app/payments/${payments[0].id}/success`,
+        cta_label: 'View receipt',
+      })
+    } catch {
+      /* optional */
+    }
+  }
+  await notifyAdmins(
+    'Online payment received',
+    `${payments[0]?.patient_name || 'Patient'} paid ₹${total.toFixed(2)} via Razorpay.`,
+    'normal',
+  )
+
+  return {
+    batch_group_id: session.batch_group_id,
+    payments,
+    total: Math.round(total * 100) / 100,
+    payment: payments[0],
+    disclaimer: DISCLAIMER,
+  }
+}
+
+/** Staff manual collection — cash/card/upi at desk with receiver recorded. */
+export async function collectManualPayment(input, actor) {
+  if (!['admin', 'navigator', 'doctor', 'medical'].includes(actor.role)) {
+    throw httpError('Forbidden', 403)
+  }
+
+  const method = String(input.method || 'cash').toLowerCase()
+  if (!['cash', 'card', 'upi'].includes(method)) {
+    throw httpError('Validation failed', 422, { method: 'Use cash, card, or upi.' })
+  }
+
+  const staffNote = String(input.note || input.manual_note || '').trim() || null
+  const receiverLabel = actor.full_name || actor.email || 'Staff'
+
+  if (Array.isArray(input.items) && input.items.length > 0) {
+    const batchGroupId = input.items.length > 1 ? crypto.randomUUID() : null
+    const payments = []
+    for (const item of input.items) {
+      const payment = await payOnePayableItem(
+        {
+          method,
+          payment_channel: 'manual',
+          received_by_user_id: actor._id,
+          manual_note: staffNote || `Received by ${receiverLabel} (${actor.role})`,
+          ...item,
+        },
+        actor,
+        { batchGroupId, notify: false, allowMedical: true },
+      )
+      payments.push(payment)
+    }
+    const total = payments.reduce((s, p) => s + Number(p.amount || 0), 0)
+    return {
+      batch_group_id: batchGroupId,
+      payments,
+      total: Math.round(total * 100) / 100,
+      received_by_name: receiverLabel,
+      received_by_role: actor.role,
+      disclaimer: DISCLAIMER,
+    }
+  }
+
+  const payment = await payOnePayableItem(
+    {
+      method,
+      payment_channel: 'manual',
+      received_by_user_id: actor._id,
+      manual_note: staffNote || `Received by ${receiverLabel} (${actor.role})`,
+      appointment_id: input.appointment_id,
+      pharmacy_order_id: input.pharmacy_order_id,
+    },
+    actor,
+    { notify: true, allowMedical: true },
+  )
+
+  return {
+    payment,
+    received_by_name: receiverLabel,
+    received_by_role: actor.role,
+    disclaimer: DISCLAIMER,
+  }
+}
+
+/** Create a pending Doctor fee bill after visit completion (idempotent). */
 export async function ensurePendingForAppointment(appointmentId, actor) {
   if (!mongoose.isValidObjectId(appointmentId)) return null
   const appointment = await Appointment.findById(appointmentId)
-  if (!appointment || Number(appointment.fee || 0) <= 0) return null
+  if (!appointment || appointment.status !== 'completed') return null
+  if (Number(appointment.fee || 0) <= 0) return null
   if (
     (await findOpenPendingId('appointment_id', appointmentId)) ||
     (await isPaid('appointment_id', appointmentId))
   ) {
     return null
   }
+
+  const doctor = appointment.doctor_id ? await Doctor.findById(appointment.doctor_id) : null
+  const doctorName = doctor?.full_name || 'doctor'
 
   const row = await Payment.create({
     payment_number: await Payment.nextNumber(),
@@ -412,18 +874,19 @@ export async function ensurePendingForAppointment(appointmentId, actor) {
     reference: null,
     status: 'pending',
     created_by_user_id: actor?._id || null,
-    notes: `Visit fee pending for ${appointment.appointment_number}`,
+    notes: `Doctor fee · consultation with ${doctorName} · ${appointment.appointment_number}`,
   })
 
   const payment = await mapPayment(row)
   try {
-    await notifyPending(payment, `visit ${appointment.appointment_number}`)
+    await notifyPending(payment, `Doctor fee (${appointment.appointment_number})`)
   } catch {
     // never break parent
   }
   return payment
 }
 
+/** Create a pending Medicine fee bill after dispense / pharmacy order (idempotent). */
 export async function ensurePendingForOrder(orderId, actor) {
   if (!mongoose.isValidObjectId(orderId)) return null
   const order = await PharmacyOrder.findById(orderId)
@@ -435,11 +898,15 @@ export async function ensurePendingForOrder(orderId, actor) {
     return null
   }
 
-  let label = `order ${order.order_number}`
+  let rxPart = `order ${order.order_number}`
   if (order.prescription_id) {
     const rx = await Prescription.findById(order.prescription_id)
-    if (rx?.prescription_number) label = `prescription ${rx.prescription_number}`
+    if (rx?.prescription_number) rxPart = `prescription ${rx.prescription_number}`
   }
+  const lines = Array.isArray(order.items) ? order.items.length : 0
+  const qtyTotal = Array.isArray(order.items)
+    ? order.items.reduce((s, it) => s + Number(it.quantity || 0), 0)
+    : 0
 
   const row = await Payment.create({
     payment_number: await Payment.nextNumber(),
@@ -451,12 +918,12 @@ export async function ensurePendingForOrder(orderId, actor) {
     reference: null,
     status: 'pending',
     created_by_user_id: actor?._id || null,
-    notes: `Medicine payment pending for ${label}`,
+    notes: `Medicine fee · ${rxPart}${lines ? ` · ${lines} line(s)` : ''}${qtyTotal ? ` · qty ${qtyTotal}` : ''} · ${order.order_number}`,
   })
 
   const payment = await mapPayment(row)
   try {
-    await notifyPending(payment, label)
+    await notifyPending(payment, `Medicine fee (${rxPart})`)
   } catch {
     // never break parent
   }

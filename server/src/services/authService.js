@@ -2,8 +2,10 @@ import crypto from 'crypto'
 import { User } from '../models/User.js'
 import { Patient } from '../models/Patient.js'
 import { PasswordReset } from '../models/PasswordReset.js'
-import { ROLES } from '../config/env.js'
+import { env, ROLES } from '../config/env.js'
 import { signToken } from '../utils/jwt.js'
+import { appUrl, sendMail, wrapEmailHtml } from './mailService.js'
+import { deliverToUser, notifyAdmins } from './notificationService.js'
 
 function validationError(errors) {
   const err = new Error('Validation failed')
@@ -12,19 +14,30 @@ function validationError(errors) {
   return err
 }
 
+function hashToken(token) {
+  return crypto.createHash('sha256').update(token).digest('hex')
+}
+
+function makeToken() {
+  return crypto.randomBytes(32).toString('hex')
+}
+
 export async function attemptLogin(email, password) {
   const user = await User.findOne({ email: email.toLowerCase().trim() }).select('+password_hash')
   if (!user || !user.is_active) {
-    return null
+    return { user: null, reason: 'invalid' }
   }
   const ok = await user.comparePassword(password)
   if (!ok) {
-    return null
+    return { user: null, reason: 'invalid' }
   }
-  return user
+  if (!user.email_verified && user.role === 'patient') {
+    return { user, reason: 'unverified' }
+  }
+  return { user, reason: null }
 }
 
-export async function createUser({ email, password, full_name, role }) {
+export async function createUser({ email, password, full_name, role, email_verified = false }) {
   const normalizedRole = String(role || 'patient').toLowerCase().trim()
   const normalizedEmail = String(email || '').toLowerCase().trim()
   const fullName = String(full_name || '').trim()
@@ -58,9 +71,35 @@ export async function createUser({ email, password, full_name, role }) {
     full_name: fullName,
     role: normalizedRole,
     is_active: true,
+    email_verified: Boolean(email_verified),
+    email_verified_at: email_verified ? new Date() : null,
   })
 
   return user
+}
+
+async function issueEmailVerification(user) {
+  const token = makeToken()
+  user.email_verification_token_hash = hashToken(token)
+  user.email_verification_expires = new Date(Date.now() + 24 * 60 * 60 * 1000)
+  await user.save()
+
+  const verifyUrl = appUrl(`/verify-email?token=${token}`)
+  const mail = await sendMail({
+    to: user.email,
+    subject: '[CarePilot] Verify your email',
+    text: `Hi ${user.full_name},\n\nVerify your CarePilot account:\n${verifyUrl}\n\nThis link expires in 24 hours.`,
+    html: wrapEmailHtml({
+      title: 'Verify your email',
+      greeting: `Hi ${user.full_name},`,
+      bodyHtml:
+        '<p>Thanks for joining CarePilot. Please verify your email to activate your patient account.</p>',
+      ctaLabel: 'Verify email',
+      ctaUrl: verifyUrl,
+    }),
+  })
+
+  return { token, mail, verifyUrl }
 }
 
 export async function registerPatient(input) {
@@ -96,6 +135,7 @@ export async function registerPatient(input) {
     password,
     full_name: fullName,
     role: 'patient',
+    email_verified: false,
   })
 
   const patient_code = await Patient.nextPatientCode()
@@ -109,10 +149,32 @@ export async function registerPatient(input) {
     gender,
   })
 
-  const token = signToken(user)
-  return {
-    token,
-    token_type: 'Bearer',
+  const verification = await issueEmailVerification(user)
+
+  try {
+    await notifyAdmins(
+      'New patient registered',
+      `${fullName} (${email}) created an account and needs email verification.`,
+      'normal',
+    )
+    await deliverToUser({
+      user_id: user._id,
+      channel: 'in_app',
+      title: 'Verify your email',
+      body: 'We sent a verification link to your inbox. Verify to sign in fully.',
+      priority: 'urgent',
+      also_email: false,
+    })
+  } catch {
+    // never break registration
+  }
+
+  const result = {
+    requires_verification: true,
+    email: user.email,
+    message: 'Check your email for a verification link before signing in.',
+    mail_sent: Boolean(verification.mail?.sent || verification.mail?.mocked),
+    mail_mocked: Boolean(verification.mail?.mocked),
     user: user.toPublicJSON(),
     patient: {
       id: patient._id.toString(),
@@ -121,6 +183,72 @@ export async function registerPatient(input) {
       email: patient.email,
     },
   }
+
+  if (env.appDebug) {
+    result.debug_verify_token = verification.token
+    result.debug_verify_url = verification.verifyUrl
+  }
+
+  return result
+}
+
+export async function verifyEmailToken(token) {
+  if (!token) return { ok: false, reason: 'missing' }
+  const token_hash = hashToken(token)
+  const user = await User.findOne({
+    email_verification_token_hash: token_hash,
+    email_verification_expires: { $gt: new Date() },
+  }).select('+email_verification_token_hash +email_verification_expires')
+
+  if (!user) return { ok: false, reason: 'invalid' }
+
+  user.email_verified = true
+  user.email_verified_at = new Date()
+  user.email_verification_token_hash = null
+  user.email_verification_expires = null
+  await user.save()
+
+  try {
+    await deliverToUser({
+      user_id: user._id,
+      channel: 'in_app',
+      title: 'Email verified',
+      body: 'Your CarePilot account is verified. You can sign in and book care.',
+      priority: 'normal',
+      also_email: true,
+    })
+  } catch {
+    // ignore
+  }
+
+  return { ok: true, user: user.toPublicJSON() }
+}
+
+export async function resendVerification(email) {
+  const user = await User.findOne({
+    email: String(email || '').toLowerCase().trim(),
+    role: 'patient',
+    is_active: true,
+  }).select('+email_verification_token_hash +email_verification_expires')
+
+  if (!user) {
+    return { sent: false, message: 'If that email exists, a verification link was sent.' }
+  }
+  if (user.email_verified) {
+    return { sent: false, already_verified: true, message: 'Email is already verified. Please sign in.' }
+  }
+
+  const verification = await issueEmailVerification(user)
+  const result = {
+    sent: true,
+    message: 'Verification email sent.',
+    mail_mocked: Boolean(verification.mail?.mocked),
+  }
+  if (env.appDebug) {
+    result.debug_verify_token = verification.token
+    result.debug_verify_url = verification.verifyUrl
+  }
+  return result
 }
 
 export async function createPasswordReset(email) {
@@ -132,8 +260,8 @@ export async function createPasswordReset(email) {
     return null
   }
 
-  const token = crypto.randomBytes(32).toString('hex')
-  const token_hash = crypto.createHash('sha256').update(token).digest('hex')
+  const token = makeToken()
+  const token_hash = hashToken(token)
   const expires_at = new Date(Date.now() + 60 * 60 * 1000)
 
   await PasswordReset.create({
@@ -142,11 +270,42 @@ export async function createPasswordReset(email) {
     expires_at,
   })
 
+  const resetUrl = appUrl(`/reset-password?token=${token}`)
+  const mail = await sendMail({
+    to: user.email,
+    subject: '[CarePilot] Reset your password',
+    text: `Hi ${user.full_name},\n\nReset your password:\n${resetUrl}\n\nThis link expires in 1 hour. If you did not request this, ignore the email.`,
+    html: wrapEmailHtml({
+      title: 'Reset your password',
+      greeting: `Hi ${user.full_name},`,
+      bodyHtml:
+        '<p>We received a request to reset your CarePilot password. Click below to choose a new password.</p><p>If you did not request this, you can ignore this email.</p>',
+      ctaLabel: 'Reset password',
+      ctaUrl: resetUrl,
+      footerNote: 'Link expires in 1 hour.',
+    }),
+  })
+
+  try {
+    await deliverToUser({
+      user_id: user._id,
+      channel: 'in_app',
+      title: 'Password reset requested',
+      body: 'A password reset link was emailed to you. It expires in 1 hour.',
+      priority: 'urgent',
+      also_email: false,
+    })
+  } catch {
+    // ignore
+  }
+
   return {
     email: user.email,
     full_name: user.full_name,
     token,
     expires_at: expires_at.toISOString(),
+    resetUrl,
+    mail,
   }
 }
 
@@ -155,7 +314,7 @@ export async function resetPassword(token, password) {
     return false
   }
 
-  const token_hash = crypto.createHash('sha256').update(token).digest('hex')
+  const token_hash = hashToken(token)
   const row = await PasswordReset.findOne({
     token_hash,
     used_at: null,
@@ -170,6 +329,20 @@ export async function resetPassword(token, password) {
   await User.findByIdAndUpdate(row.user_id, { password_hash })
   row.used_at = new Date()
   await row.save()
+
+  try {
+    await deliverToUser({
+      user_id: row.user_id,
+      channel: 'in_app',
+      title: 'Password updated',
+      body: 'Your CarePilot password was changed successfully.',
+      priority: 'normal',
+      also_email: true,
+    })
+  } catch {
+    // ignore
+  }
+
   return true
 }
 

@@ -1,5 +1,5 @@
 import { DISCLAIMER } from '../config/constants.js'
-import { isGeminiConfigured } from '../utils/gemini.js'
+import { isLlmConfigured } from '../utils/gemini.js'
 import { predictFromText } from './specialistRecommendationService.js'
 
 function httpError(message, status) {
@@ -62,7 +62,7 @@ export async function runRoutingEval(actor, options = {}) {
   let rulesHits = 0
   let geminiRan = 0
   let bothAgreeGold = 0
-  const geminiConfigured = isGeminiConfigured()
+  const geminiConfigured = isLlmConfigured()
 
   for (const gold of cases) {
     const rules = await predictFromText(gold.symptoms, gold.duration, 'rules')

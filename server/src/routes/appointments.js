@@ -8,6 +8,7 @@ import {
   getSlots,
   listAppointments,
   markNoShow,
+  rescheduleAppointment,
   rewriteAppointmentDiscussion,
   saveVisitNotes,
 } from '../services/appointmentService.js'
@@ -65,6 +66,17 @@ router.post('/:id/cancel', async (req, res, next) => {
     const appointment = await cancelAppointment(req.params.id, req.user)
     return success(res, { appointment }, 'Appointment cancelled')
   } catch (err) {
+    if (err.status) return error(res, err.message, err.status)
+    return next(err)
+  }
+})
+
+router.post('/:id/reschedule', async (req, res, next) => {
+  try {
+    const appointment = await rescheduleAppointment(req.params.id, req.user, req.body || {})
+    return success(res, { appointment }, 'Appointment rescheduled')
+  } catch (err) {
+    if (err.status === 422) return error(res, err.message, 422, err.errors)
     if (err.status) return error(res, err.message, err.status)
     return next(err)
   }

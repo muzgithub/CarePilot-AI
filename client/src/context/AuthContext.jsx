@@ -69,14 +69,25 @@ export function AuthProvider({ children }) {
 
   const register = useCallback(async (payload) => {
     const res = await registerPatientRequest(payload)
+    // New accounts require email verification - do not auto-login
+    if (res?.data?.requires_verification) {
+      return {
+        requires_verification: true,
+        email: res.data.email,
+        message: res.data.message,
+        debug_verify_url: res.data.debug_verify_url,
+        patient: res.data.patient,
+        user: res.data.user,
+      }
+    }
     const token = res?.data?.token
     const nextUser = res?.data?.user
-    if (!token || !nextUser) {
-      throw new Error(res?.message || 'Registration failed')
+    if (token && nextUser) {
+      setStoredToken(token)
+      setUser(nextUser)
+      return { user: nextUser, patient: res?.data?.patient }
     }
-    setStoredToken(token)
-    setUser(nextUser)
-    return { user: nextUser, patient: res?.data?.patient }
+    throw new Error(res?.message || 'Registration failed')
   }, [])
 
   const logout = useCallback(async () => {

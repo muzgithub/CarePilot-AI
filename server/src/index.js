@@ -1,4 +1,4 @@
-import express from 'express'
+﻿import express from 'express'
 import cors from 'cors'
 import morgan from 'morgan'
 import cookieParser from 'cookie-parser'
@@ -20,9 +20,15 @@ import notificationRoutes from './routes/notifications.js'
 import followUpRoutes from './routes/followUps.js'
 import journeyRoutes from './routes/journey.js'
 import reportRoutes from './routes/reports.js'
+import referralRoutes from './routes/referrals.js'
 import analyticsRoutes from './routes/analytics.js'
 import dashboardRoutes from './routes/dashboard.js'
 import integrationRoutes from './routes/integration.js'
+import assistantRoutes from './routes/assistant.js'
+import publicSiteRoutes from './routes/publicSite.js'
+import publicPaymentsRoutes from './routes/publicPayments.js'
+import { handleRazorpayWebhook } from './services/paymentWebhookService.js'
+import { runPaymentReminderCron } from './services/paymentCronService.js'
 
 async function main() {
   await connectDb()
@@ -36,6 +42,19 @@ async function main() {
     }),
   )
   app.use(morgan(env.nodeEnv === 'production' ? 'combined' : 'dev'))
+  app.post(
+    '/api/payments/gateway/webhook',
+    express.raw({ type: 'application/json' }),
+    async (req, res) => {
+      try {
+        const sig = req.headers['x-razorpay-signature']
+        const result = await handleRazorpayWebhook(req.body, sig)
+        return res.status(200).json({ success: true, data: result })
+      } catch (err) {
+        return res.status(err.status || 500).json({ success: false, message: err.message })
+      }
+    },
+  )
   app.use(express.json({ limit: '2mb' }))
   app.use(express.urlencoded({ extended: true }))
   app.use(cookieParser())
@@ -64,15 +83,29 @@ async function main() {
   app.use('/api/follow-ups', followUpRoutes)
   app.use('/api/journey', journeyRoutes)
   app.use('/api/reports', reportRoutes)
+  app.use('/api/referrals', referralRoutes)
   app.use('/api/analytics', analyticsRoutes)
   app.use('/api/dashboard', dashboardRoutes)
   app.use('/api/integration', integrationRoutes)
+  app.use('/api/assistant', assistantRoutes)
+  app.use('/api/public', publicSiteRoutes)
+  app.use('/api/public/payments', publicPaymentsRoutes)
 
   app.use(notFound)
   app.use(errorHandler)
 
   app.listen(env.port, () => {
+    const rz =
+      env.razorpayKeyId && env.razorpayKeySecret
+        ? `Razorpay ${env.razorpayKeyId.startsWith('rzp_live_') ? 'LIVE' : 'TEST'} (${env.razorpayKeyId.slice(0, 12)}…)`
+        : 'Razorpay not configured (demo payments only)'
     console.log(`[server] CarePilot API on http://localhost:${env.port}`)
+    console.log(`[payments] ${rz}`)
+
+    setInterval(() => {
+      runPaymentReminderCron().catch((err) => console.warn('[cron:payments]', err.message))
+    }, 60 * 60 * 1000)
+    runPaymentReminderCron().catch(() => {})
   })
 }
 

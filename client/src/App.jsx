@@ -1,162 +1,358 @@
+import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import AppLayout from './components/AppLayout'
 import DemoTourOverlay from './components/DemoTourOverlay'
 import ProtectedRoute from './components/ProtectedRoute'
 import RoleHomeRedirect from './components/RoleHomeRedirect'
+import PublicSiteLayout from './components/PublicSiteLayout'
 import { AuthProvider } from './context/AuthContext'
 import { DemoTourProvider } from './context/DemoTourContext'
-import AnalyticsPage from './pages/AnalyticsPage'
-import AiLabPage from './pages/AiLabPage'
-import AppointmentBookPage from './pages/AppointmentBookPage'
-import AppointmentsPage from './pages/AppointmentsPage'
-import ComingSoonPage from './pages/ComingSoonPage'
-import DashboardPage from './pages/DashboardPage'
-import DoctorDashboardPage from './pages/DoctorDashboardPage'
-import DoctorFormPage from './pages/DoctorFormPage'
-import DoctorsPage from './pages/DoctorsPage'
-import FollowUpsPage from './pages/FollowUpsPage'
-import ForgotPasswordPage from './pages/ForgotPasswordPage'
-import HealthInterviewDetailPage from './pages/HealthInterviewDetailPage'
-import HealthInterviewFormPage from './pages/HealthInterviewFormPage'
-import HealthInterviewsPage from './pages/HealthInterviewsPage'
-import IntegrationPage from './pages/IntegrationPage'
-import JourneyTimelinePage from './pages/JourneyTimelinePage'
-import LandingPage from './pages/LandingPage'
+
 import LoginPage from './pages/LoginPage'
-import NotificationsPage from './pages/NotificationsPage'
-import PatientFormPage from './pages/PatientFormPage'
-import PatientsPage from './pages/PatientsPage'
-import PaymentSuccessPage from './pages/PaymentSuccessPage'
-import PaymentsPage from './pages/PaymentsPage'
-import PharmacyPage from './pages/PharmacyPage'
-import PrescriptionFormPage from './pages/PrescriptionFormPage'
-import PrescriptionsPage from './pages/PrescriptionsPage'
 import RegisterPage from './pages/RegisterPage'
-import ReportsPage from './pages/ReportsPage'
+import ForgotPasswordPage from './pages/ForgotPasswordPage'
 import ResetPasswordPage from './pages/ResetPasswordPage'
+import VerifyEmailPage from './pages/VerifyEmailPage'
 import SimpleHomePage from './pages/SimpleHomePage'
+import ComingSoonPage from './pages/ComingSoonPage'
+import HomePage from './pages/public/HomePage'
+import AboutPage from './pages/public/AboutPage'
+import ServicesPage from './pages/public/ServicesPage'
+import DoctorsPublicPage from './pages/public/DoctorsPublicPage'
+import GuestBookPage from './pages/public/GuestBookPage'
+import ContactPage from './pages/public/ContactPage'
+import PublicPayPage from './pages/PublicPayPage'
+
+const AnalyticsPage = lazy(() => import('./pages/AnalyticsPage'))
+const AiLabPage = lazy(() => import('./pages/AiLabPage'))
+const ReportsPage = lazy(() => import('./pages/ReportsPage'))
+const IntegrationPage = lazy(() => import('./pages/IntegrationPage'))
+const PharmacyPage = lazy(() => import('./pages/PharmacyPage'))
+const DoctorDashboardPage = lazy(() => import('./pages/DoctorDashboardPage'))
+const JourneyTimelinePage = lazy(() => import('./pages/JourneyTimelinePage'))
+const PaymentsPage = lazy(() => import('./pages/PaymentsPage'))
+const PaymentSuccessPage = lazy(() => import('./pages/PaymentSuccessPage'))
+const AppointmentsPage = lazy(() => import('./pages/AppointmentsPage'))
+const AppointmentBookPage = lazy(() => import('./pages/AppointmentBookPage'))
+const PrescriptionsPage = lazy(() => import('./pages/PrescriptionsPage'))
+const PrescriptionFormPage = lazy(() => import('./pages/PrescriptionFormPage'))
+const PatientsPage = lazy(() => import('./pages/PatientsPage'))
+const PatientFormPage = lazy(() => import('./pages/PatientFormPage'))
+const DoctorsPage = lazy(() => import('./pages/DoctorsPage'))
+const DoctorFormPage = lazy(() => import('./pages/DoctorFormPage'))
+const HealthInterviewsPage = lazy(() => import('./pages/HealthInterviewsPage'))
+const HealthInterviewFormPage = lazy(() => import('./pages/HealthInterviewFormPage'))
+const HealthInterviewDetailPage = lazy(() => import('./pages/HealthInterviewDetailPage'))
+const InterviewSuggestBookPage = lazy(() => import('./pages/InterviewSuggestBookPage'))
+const NotificationsPage = lazy(() => import('./pages/NotificationsPage'))
+const FollowUpsPage = lazy(() => import('./pages/FollowUpsPage'))
+const ContactEnquiriesPage = lazy(() => import('./pages/ContactEnquiriesPage'))
+const GuestBookingsPage = lazy(() => import('./pages/GuestBookingsPage'))
+
+function PageLoader() {
+  return (
+    <main className="mx-auto max-w-lg px-6 py-16 text-center" style={{ color: 'var(--cp-muted)' }}>
+      Loading…
+    </main>
+  )
+}
+
+function Lazy({ children }) {
+  return <Suspense fallback={<PageLoader />}>{children}</Suspense>
+}
 
 export default function App() {
   return (
     <AuthProvider>
       <DemoTourProvider>
         <Routes>
-          <Route path="/" element={<LandingPage />} />
+          <Route element={<PublicSiteLayout />}>
+            <Route index element={<HomePage />} />
+            <Route path="about" element={<AboutPage />} />
+            <Route path="services" element={<ServicesPage />} />
+            <Route path="doctors" element={<DoctorsPublicPage />} />
+            <Route path="book" element={<GuestBookPage />} />
+            <Route path="contact" element={<ContactPage />} />
+          </Route>
+          <Route path="/pay/:token" element={<PublicPayPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
+          <Route path="/verify-email" element={<VerifyEmailPage />} />
 
           <Route element={<ProtectedRoute />}>
             <Route path="/app" element={<AppLayout />}>
               <Route index element={<RoleHomeRedirect />} />
               <Route path="home" element={<SimpleHomePage />} />
-              <Route path="dashboard" element={<DashboardPage />} />
+              <Route path="dashboard" element={<Navigate to="/app/home" replace />} />
 
               <Route
                 path="patients"
                 element={
-                  <ProtectedRoute roles={['doctor', 'admin', 'navigator', 'medical', 'patient']}>
-                    <PatientsPage />
-                  </ProtectedRoute>
+                  <Lazy>
+                    <ProtectedRoute roles={['doctor', 'admin', 'navigator', 'medical', 'patient']}>
+                      <PatientsPage />
+                    </ProtectedRoute>
+                  </Lazy>
                 }
               />
               <Route
                 path="patients/new"
                 element={
-                  <ProtectedRoute roles={['admin', 'navigator', 'doctor']}>
-                    <PatientFormPage />
-                  </ProtectedRoute>
+                  <Lazy>
+                    <ProtectedRoute roles={['admin', 'navigator', 'doctor']}>
+                      <PatientFormPage />
+                    </ProtectedRoute>
+                  </Lazy>
                 }
               />
               <Route
                 path="patients/:id"
                 element={
-                  <ProtectedRoute roles={['doctor', 'admin', 'navigator', 'medical', 'patient']}>
-                    <PatientFormPage />
-                  </ProtectedRoute>
+                  <Lazy>
+                    <ProtectedRoute roles={['doctor', 'admin', 'navigator', 'medical', 'patient']}>
+                      <PatientFormPage />
+                    </ProtectedRoute>
+                  </Lazy>
                 }
               />
 
-              <Route path="doctors" element={<DoctorsPage />} />
+              <Route
+                path="doctors"
+                element={
+                  <Lazy>
+                    <DoctorsPage />
+                  </Lazy>
+                }
+              />
               <Route
                 path="doctors/new"
                 element={
-                  <ProtectedRoute roles={['admin', 'navigator']}>
-                    <DoctorFormPage />
-                  </ProtectedRoute>
+                  <Lazy>
+                    <ProtectedRoute roles={['admin', 'navigator']}>
+                      <DoctorFormPage />
+                    </ProtectedRoute>
+                  </Lazy>
                 }
               />
-              <Route path="doctors/:id" element={<DoctorFormPage />} />
+              <Route
+                path="doctors/:id"
+                element={
+                  <Lazy>
+                    <ProtectedRoute roles={['admin', 'navigator', 'doctor']}>
+                      <DoctorFormPage />
+                    </ProtectedRoute>
+                  </Lazy>
+                }
+              />
 
-              <Route path="health-interviews" element={<HealthInterviewsPage />} />
+              <Route
+                path="health-interviews"
+                element={
+                  <Lazy>
+                    <HealthInterviewsPage />
+                  </Lazy>
+                }
+              />
               <Route
                 path="health-interviews/new"
                 element={
-                  <ProtectedRoute roles={['patient', 'admin', 'navigator', 'doctor']}>
-                    <HealthInterviewFormPage />
-                  </ProtectedRoute>
+                  <Lazy>
+                    <ProtectedRoute roles={['patient', 'admin', 'navigator', 'doctor']}>
+                      <HealthInterviewFormPage />
+                    </ProtectedRoute>
+                  </Lazy>
                 }
               />
-              <Route path="health-interviews/:id" element={<HealthInterviewDetailPage />} />
+              <Route
+                path="health-interviews/:id/suggest-book"
+                element={
+                  <Lazy>
+                    <ProtectedRoute roles={['patient', 'admin', 'navigator', 'doctor']}>
+                      <InterviewSuggestBookPage />
+                    </ProtectedRoute>
+                  </Lazy>
+                }
+              />
+              <Route
+                path="health-interviews/:id"
+                element={
+                  <Lazy>
+                    <HealthInterviewDetailPage />
+                  </Lazy>
+                }
+              />
               <Route
                 path="ai-lab"
                 element={
-                  <ProtectedRoute roles={['admin', 'navigator', 'doctor']}>
-                    <AiLabPage />
-                  </ProtectedRoute>
+                  <Lazy>
+                    <ProtectedRoute roles={['admin', 'navigator', 'doctor']}>
+                      <AiLabPage />
+                    </ProtectedRoute>
+                  </Lazy>
                 }
               />
 
-              <Route path="appointments" element={<AppointmentsPage />} />
-              <Route path="appointments/book" element={<AppointmentBookPage />} />
+              <Route
+                path="appointments"
+                element={
+                  <Lazy>
+                    <AppointmentsPage />
+                  </Lazy>
+                }
+              />
+              <Route
+                path="appointments/book"
+                element={
+                  <Lazy>
+                    <AppointmentBookPage />
+                  </Lazy>
+                }
+              />
 
               <Route
                 path="doctor-dashboard"
                 element={
-                  <ProtectedRoute roles={['doctor', 'admin', 'navigator']}>
-                    <DoctorDashboardPage />
-                  </ProtectedRoute>
+                  <Lazy>
+                    <ProtectedRoute roles={['doctor', 'admin', 'navigator']}>
+                      <DoctorDashboardPage />
+                    </ProtectedRoute>
+                  </Lazy>
                 }
               />
-              <Route path="prescriptions" element={<PrescriptionsPage />} />
+              <Route
+                path="prescriptions"
+                element={
+                  <Lazy>
+                    <PrescriptionsPage />
+                  </Lazy>
+                }
+              />
               <Route
                 path="prescriptions/new"
                 element={
-                  <ProtectedRoute roles={['admin', 'navigator', 'doctor']}>
-                    <PrescriptionFormPage />
-                  </ProtectedRoute>
+                  <Lazy>
+                    <ProtectedRoute roles={['admin', 'navigator', 'doctor']}>
+                      <PrescriptionFormPage />
+                    </ProtectedRoute>
+                  </Lazy>
                 }
               />
-              <Route path="prescriptions/:id" element={<PrescriptionFormPage />} />
+              <Route
+                path="prescriptions/:id"
+                element={
+                  <Lazy>
+                    <ProtectedRoute roles={['admin', 'navigator', 'doctor', 'medical', 'patient']}>
+                      <PrescriptionFormPage />
+                    </ProtectedRoute>
+                  </Lazy>
+                }
+              />
               <Route
                 path="pharmacy"
                 element={
-                  <ProtectedRoute roles={['medical', 'admin', 'navigator', 'patient', 'doctor']}>
-                    <PharmacyPage />
-                  </ProtectedRoute>
+                  <Lazy>
+                    <ProtectedRoute roles={['medical', 'admin', 'navigator', 'patient', 'doctor']}>
+                      <PharmacyPage />
+                    </ProtectedRoute>
+                  </Lazy>
                 }
               />
-              <Route path="payments" element={<PaymentsPage />} />
-              <Route path="payments/:id/success" element={<PaymentSuccessPage />} />
-              <Route path="notifications" element={<NotificationsPage />} />
-              <Route path="follow-ups" element={<FollowUpsPage />} />
-              <Route path="journey" element={<JourneyTimelinePage />} />
-              <Route path="reports" element={<ReportsPage />} />
+              <Route
+                path="payments"
+                element={
+                  <Lazy>
+                    <ProtectedRoute roles={['patient', 'admin', 'navigator', 'doctor', 'medical']}>
+                      <PaymentsPage />
+                    </ProtectedRoute>
+                  </Lazy>
+                }
+              />
+              <Route
+                path="payments/:id/success"
+                element={
+                  <Lazy>
+                    <ProtectedRoute roles={['patient', 'admin', 'navigator', 'doctor', 'medical']}>
+                      <PaymentSuccessPage />
+                    </ProtectedRoute>
+                  </Lazy>
+                }
+              />
+              <Route
+                path="notifications"
+                element={
+                  <Lazy>
+                    <NotificationsPage />
+                  </Lazy>
+                }
+              />
+              <Route
+                path="follow-ups"
+                element={
+                  <Lazy>
+                    <FollowUpsPage />
+                  </Lazy>
+                }
+              />
+              <Route
+                path="journey"
+                element={
+                  <Lazy>
+                    <ProtectedRoute roles={['patient', 'admin', 'navigator', 'doctor', 'medical']}>
+                      <JourneyTimelinePage />
+                    </ProtectedRoute>
+                  </Lazy>
+                }
+              />
+              <Route
+                path="reports"
+                element={
+                  <Lazy>
+                    <ProtectedRoute roles={['patient', 'admin', 'navigator', 'doctor', 'medical']}>
+                      <ReportsPage />
+                    </ProtectedRoute>
+                  </Lazy>
+                }
+              />
               <Route
                 path="analytics"
                 element={
-                  <ProtectedRoute roles={['admin', 'navigator', 'doctor', 'patient']}>
-                    <AnalyticsPage />
-                  </ProtectedRoute>
+                  <Lazy>
+                    <ProtectedRoute roles={['admin', 'navigator', 'doctor', 'patient']}>
+                      <AnalyticsPage />
+                    </ProtectedRoute>
+                  </Lazy>
                 }
               />
               <Route
                 path="integration"
                 element={
-                  <ProtectedRoute roles={['admin', 'navigator']}>
-                    <IntegrationPage />
-                  </ProtectedRoute>
+                  <Lazy>
+                    <ProtectedRoute roles={['admin', 'navigator']}>
+                      <IntegrationPage />
+                    </ProtectedRoute>
+                  </Lazy>
+                }
+              />
+              <Route
+                path="contact-enquiries"
+                element={
+                  <Lazy>
+                    <ProtectedRoute roles={['admin', 'navigator']}>
+                      <ContactEnquiriesPage />
+                    </ProtectedRoute>
+                  </Lazy>
+                }
+              />
+              <Route
+                path="guest-bookings"
+                element={
+                  <Lazy>
+                    <ProtectedRoute roles={['admin', 'navigator']}>
+                      <GuestBookingsPage />
+                    </ProtectedRoute>
+                  </Lazy>
                 }
               />
               <Route path="*" element={<ComingSoonPage />} />

@@ -1,16 +1,12 @@
-# React + Vite
+# CarePilot client (Vite + React)
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Clinic UI for CarePilot AI. See the **repo root** [`../README.md`](../README.md) for setup, demo accounts, and documentation.
 
-Currently, two official plugins are available:
+**Developed by Muzaffar Ahmed**
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+**Clinic flow:** Sick → Suggest → Book → Doctor → Medicine → Pay
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+- Dev server: http://localhost:5180 (proxies `/api` → `:5000`)
+- Guided demos: **▶ Watch demo** (`src/demo/tours.js`)
+- Role home / nav: `src/utils/roleHome.js`
+- **Client demo:** [`../docs/CAREPILOT_CLIENT_DEMO.md`](../docs/CAREPILOT_CLIENT_DEMO.md) · PPT [`../docs/CarePilot_Client_Demo.pptx`](../docs/CarePilot_Client_Demo.pptx) · Product [`../docs/CAREPILOT_PRODUCT_GUIDE.md`](../docs/CAREPILOT_PRODUCT_GUIDE.md)

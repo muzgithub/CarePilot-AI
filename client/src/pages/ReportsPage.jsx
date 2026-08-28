@@ -8,9 +8,16 @@ import {
   uploadReport,
 } from '../api/client'
 import { useAuth } from '../context/AuthContext'
+import { useLanguage } from '../context/LanguageContext'
 
+const LAB_ACCEPT =
+  '.txt,.md,.csv,.pdf,.log,.jpg,.jpeg,.png,.webp,.gif,.bmp,.tif,.tiff,image/*,application/pdf,text/plain'
+
+/** Lab reports only - prescription scans live on New prescription. */
 export default function ReportsPage() {
   const { user } = useAuth()
+  const { t } = useLanguage()
+  const canWriteRx = ['admin', 'navigator', 'doctor'].includes(user?.role)
   const [patients, setPatients] = useState([])
   const [patientId, setPatientId] = useState('')
   const [title, setTitle] = useState('')
@@ -44,16 +51,14 @@ export default function ReportsPage() {
 
   useEffect(() => {
     let active = true
-    fetchPatients({ page: 1, perPage: 50 })
-      .then((res) => {
-        if (!active) return
-        const items = res?.data?.items || []
-        setPatients(items)
-        if (user?.role === 'patient' && items.length === 1) {
-          setPatientId(String(items[0].id))
-        }
-      })
-      .catch(() => {})
+    fetchPatients({ page: 1, perPage: 50 }).then((res) => {
+      if (!active) return
+      const items = res?.data?.items || []
+      setPatients(items)
+      if (user?.role === 'patient' && items.length === 1) {
+        setPatientId(String(items[0].id))
+      }
+    })
     return () => {
       active = false
     }
@@ -79,7 +84,9 @@ export default function ReportsPage() {
         title,
         file,
       })
-      setMessage(`Uploaded report #${res?.data?.report?.id}`)
+      setMessage(
+        `Uploaded “${res?.data?.report?.title}”. OCR: ${res?.data?.report?.extraction_source || 'n/a'} · ${res?.data?.report?.lab_items_count || 0} tests · ${res?.data?.report?.unavailable_tests_count || 0} unreadable.`,
+      )
       setFile(null)
       setTitle('')
       setSelected(res?.data?.report ?? null)
@@ -130,9 +137,24 @@ export default function ReportsPage() {
 
   return (
     <main className="mx-auto max-w-6xl px-6 py-8 space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Reports</h1>
-        <p className="mt-2 text-slate-400">Upload, extract text, and Gemini summary</p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold">{t('labReports')}</h1>
+          <p className="mt-2 text-slate-400">
+            {t('uploadLab')} - PDF & images · extract text · notify admin, doctor & patient
+          </p>
+          {list?.access_note && (
+            <p className="mt-2 text-xs text-amber-200/90">{list.access_note}</p>
+          )}
+        </div>
+        {canWriteRx && (
+          <Link
+            to="/app/prescriptions/new"
+            className="rounded-xl border border-teal-600/50 px-4 py-2.5 text-sm text-teal-200 hover:bg-teal-950/40"
+          >
+            {t('uploadScanRx')} →
+          </Link>
+        )}
       </div>
 
       <div className="rounded-xl border border-amber-700/40 bg-amber-950/20 px-4 py-3 text-sm text-amber-200">
@@ -144,10 +166,10 @@ export default function ReportsPage() {
         onSubmit={handleUpload}
         className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900/70 p-6"
       >
-        <h2 className="text-sm font-medium text-slate-300">Upload report</h2>
+        <h2 className="text-sm font-medium text-slate-300">{t('uploadLab')}</h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block text-sm">
-            <span className="text-slate-300">Patient</span>
+            <span className="text-slate-300">{t('patients')}</span>
             <select
               required
               value={patientId}
@@ -157,44 +179,40 @@ export default function ReportsPage() {
               }}
               className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2"
             >
-              <option value="">Select patient...</option>
+              <option value="">Select...</option>
               {patients.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.patient_code} — {p.full_name}
+                  {p.patient_code} - {p.full_name}
                 </option>
               ))}
             </select>
           </label>
           <label className="block text-sm">
-            <span className="text-slate-300">Title (optional)</span>
+            <span className="text-slate-300">Title</span>
             <input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2"
-              placeholder="e.g. Blood panel July 2026"
+              placeholder="e.g. Blood panel"
             />
           </label>
         </div>
         <label className="block text-sm">
-          <span className="text-slate-300">File (.txt, .md, .csv, .pdf)</span>
+          <span className="text-slate-300">File (PDF, images, text)</span>
           <input
             type="file"
             required
-            accept=".txt,.md,.csv,.pdf,.log,text/plain,application/pdf"
+            accept={LAB_ACCEPT}
             onChange={(e) => setFile(e.target.files?.[0] || null)}
             className="mt-1 block w-full text-sm text-slate-400"
           />
         </label>
-        <p className="text-xs text-slate-500">
-          Tip: use sample file{' '}
-          <code className="text-slate-400">backend/storage/samples/sample_blood_report.txt</code>
-        </p>
         <button
           type="submit"
           disabled={uploading}
           className="rounded-lg bg-teal-500 px-4 py-2.5 text-sm font-medium text-slate-950 hover:bg-teal-400 disabled:opacity-60"
         >
-          {uploading ? 'Uploading...' : 'Upload & summarize'}
+          {uploading ? t('loading') : t('uploadLab')}
         </button>
       </form>
 
@@ -204,12 +222,12 @@ export default function ReportsPage() {
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/70">
           <div className="border-b border-slate-800 px-4 py-3 text-sm font-medium text-slate-300">
-            Reports list
+            {t('labReports')}
           </div>
           <div className="divide-y divide-slate-800">
-            {loading && <p className="px-4 py-6 text-sm text-slate-500">Loading...</p>}
+            {loading && <p className="px-4 py-6 text-sm text-slate-500">{t('loading')}</p>}
             {!loading && items.length === 0 && (
-              <p className="px-4 py-6 text-sm text-slate-500">No reports yet.</p>
+              <p className="px-4 py-6 text-sm text-slate-500">No lab reports yet.</p>
             )}
             {!loading &&
               items.map((r) => (
@@ -219,9 +237,12 @@ export default function ReportsPage() {
                   onClick={() => openReport(r.id)}
                   className="block w-full px-4 py-3 text-left hover:bg-slate-950/50"
                 >
-                  <p className="text-sm text-slate-100">{r.title}</p>
+                  <p className="text-sm text-slate-100">
+                    {r.is_image ? '🖼 ' : ''}
+                    {r.title}
+                  </p>
                   <p className="mt-1 text-xs text-slate-500">
-                    {r.patient_code} · {r.status} · source {r.summary_source}
+                    {r.patient_code} · {r.status} · {r.summary_source}
                   </p>
                 </button>
               ))}
@@ -255,7 +276,7 @@ export default function ReportsPage() {
 
         <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 space-y-4">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="text-sm font-medium text-slate-300">Report detail</h2>
+            <h2 className="text-sm font-medium text-slate-300">{t('extractReady')}</h2>
             {selected && user?.role !== 'patient' && (
               <button
                 type="button"
@@ -263,40 +284,52 @@ export default function ReportsPage() {
                 disabled={summarizing}
                 className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs hover:border-teal-500 disabled:opacity-60"
               >
-                {summarizing ? 'Summarizing...' : 'Re-run summary'}
+                {summarizing ? '...' : 'Re-run summary'}
               </button>
             )}
           </div>
-          {!selected && <p className="text-sm text-slate-500">Select a report to view summary.</p>}
+          {!selected && <p className="text-sm text-slate-500">Select a report.</p>}
           {selected && (
             <>
-              <div>
-                <p className="text-lg text-slate-100">{selected.title}</p>
-                <p className="text-xs text-slate-500">
-                  {selected.file_name} · {selected.status} · {selected.summary_source}
-                </p>
-              </div>
-              <div>
-                <p className="text-xs uppercase tracking-wide text-teal-400">Gemini / coordinator summary</p>
-                <p className="mt-2 text-sm leading-relaxed text-slate-300 whitespace-pre-wrap">
-                  {selected.summary_text}
-                </p>
-              </div>
-              {selected.extracted_text && (
-                <div>
-                  <p className="text-xs uppercase tracking-wide text-slate-500">Extracted text</p>
-                  <pre className="mt-2 max-h-64 overflow-auto rounded-xl border border-slate-800 bg-slate-950/60 p-3 text-xs text-slate-400 whitespace-pre-wrap">
-                    {selected.extracted_text}
-                  </pre>
+              <p className="text-lg text-slate-100">{selected.title}</p>
+              <p className="text-xs text-slate-500">
+                {selected.file_name} · {selected.status} · OCR {selected.extraction_source || selected.summary_source}
+              </p>
+              <p className="text-sm leading-relaxed text-slate-300 whitespace-pre-wrap">
+                {selected.summary_text}
+              </p>
+              {(selected.lab_items || []).length > 0 && (
+                <div className="rounded-xl border border-teal-800/40 bg-teal-950/20 p-3">
+                  <p className="text-xs font-semibold text-teal-300">Lab tests (OCR)</p>
+                  <ul className="mt-2 space-y-1 text-sm text-slate-300">
+                    {selected.lab_items.map((t, i) => (
+                      <li key={i} className="flex flex-wrap justify-between gap-2">
+                        <span>{t.test_name}</span>
+                        <span className="text-slate-400">
+                          {t.value} {t.unit} {t.flag !== 'unknown' ? `(${t.flag})` : ''}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               )}
-              <p className="text-xs text-amber-200/90">{selected.disclaimer}</p>
-              <Link
-                to="/app/doctor-dashboard"
-                className="inline-block text-sm text-teal-400 hover:underline"
-              >
-                Open doctor desk →
-              </Link>
+              {(selected.unavailable_tests || []).length > 0 && (
+                <div className="rounded-xl border border-amber-800/40 bg-amber-950/20 p-3">
+                  <p className="text-xs font-semibold text-amber-300">Unreadable / missing tests</p>
+                  <ul className="mt-2 list-disc pl-5 text-sm text-amber-100/90">
+                    {selected.unavailable_tests.map((t, i) => (
+                      <li key={i}>
+                        {t.test_name} — {t.reason}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {selected.extracted_text && (
+                <pre className="max-h-64 overflow-auto rounded-xl border border-slate-800 bg-slate-950/60 p-3 text-xs text-slate-400 whitespace-pre-wrap">
+                  {selected.extracted_text}
+                </pre>
+              )}
             </>
           )}
         </section>

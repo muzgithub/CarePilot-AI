@@ -44,6 +44,30 @@ const healthInterviewSchema = new mongoose.Schema(
       default: 'submitted',
       index: true,
     },
+    attachments: {
+      type: [
+        {
+          file_name: { type: String, default: null },
+          stored_path: { type: String, default: null },
+          mime_type: { type: String, default: null },
+          doc_type: {
+            type: String,
+            enum: ['prescription', 'lab', 'general'],
+            default: 'general',
+          },
+          extracted_text: { type: String, default: null },
+          extraction_source: {
+            type: String,
+            enum: ['local', 'gemini', 'groq', 'rules', 'none'],
+            default: 'none',
+          },
+        },
+      ],
+      default: [],
+    },
+    ocr_lab_items: { type: mongoose.Schema.Types.Mixed, default: [] },
+    ocr_unavailable_medicines: { type: mongoose.Schema.Types.Mixed, default: [] },
+    ocr_unavailable_tests: { type: mongoose.Schema.Types.Mixed, default: [] },
   },
   {
     timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' },
@@ -72,6 +96,15 @@ healthInterviewSchema.methods.toPublicJSON = function toPublicJSON(patient = nul
     stress_level: this.stress_level,
     coordinator_summary: this.coordinator_summary,
     status: this.status,
+    attachments: (this.attachments || []).map((a) => ({
+      file_name: a.file_name,
+      doc_type: a.doc_type,
+      extraction_source: a.extraction_source,
+      has_text: Boolean(a.extracted_text),
+    })),
+    ocr_lab_items: this.ocr_lab_items || [],
+    ocr_unavailable_medicines: this.ocr_unavailable_medicines || [],
+    ocr_unavailable_tests: this.ocr_unavailable_tests || [],
     created_at: this.created_at,
     updated_at: this.updated_at,
   }

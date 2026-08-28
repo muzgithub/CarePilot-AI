@@ -1,6 +1,6 @@
 import { DEPARTMENTS, DISCLAIMER } from '../config/constants.js'
 import { SpecialistRecommendation } from '../models/SpecialistRecommendation.js'
-import { generateJson, isGeminiConfigured } from '../utils/gemini.js'
+import { generateJsonWithMeta, isLlmConfigured } from '../utils/gemini.js'
 import { findHealthInterview } from './healthInterviewService.js'
 import { findLifestyleByInterview } from './lifestyleAnalysisService.js'
 
@@ -133,7 +133,7 @@ function viaRules(interview, lifestyle) {
     priority,
     reason,
     source: 'rules',
-    raw: { engine: 'rule_based_fallback', gemini_configured: isGeminiConfigured() },
+    raw: { engine: 'rule_based_fallback', llm_configured: isLlmConfigured() },
   }
 }
 
@@ -169,13 +169,26 @@ Patient intake:
 - ${lifestyleText}`
 }
 
-async function viaGemini(interview, lifestyle) {
-  if (!isGeminiConfigured()) return null
-  const json = await generateJson(buildPrompt(interview, lifestyle))
-  if (!json) return null
-  const normalized = normalizeAiResult(json)
-  if (!normalized) return null
-  return { ...normalized, source: 'gemini', raw: json }
+async function viaLlm(interview, lifestyle) {
+  if (!isLlmConfigured()) {
+    return { ok: false, error: 'not_configured' }
+  }
+  const meta = await generateJsonWithMeta(buildPrompt(interview, lifestyle))
+  if (!meta.data) {
+    return { ok: false, error: meta.error || 'gemini_failed' }
+  }
+  const normalized = normalizeAiResult(meta.data)
+  if (!normalized) {
+    return { ok: false, error: 'invalid_ai_payload' }
+  }
+  return {
+    ok: true,
+    result: {
+      ...normalized,
+      source: meta.provider || 'gemini',
+      raw: { ...meta.data, llm_model: meta.model, llm_provider: meta.provider },
+    },
+  }
 }
 
 export async function recommendSpecialist(interviewId, actor) {
@@ -183,7 +196,17 @@ export async function recommendSpecialist(interviewId, actor) {
   if (!interview) throw httpError('Health interview not found', 404)
 
   const lifestyle = await findLifestyleByInterview(interviewId, actor)
-  const result = (await viaGemini(interview, lifestyle)) || viaRules(interview, lifestyle)
+  const geminiAttempt = await viaLlm(interview, lifestyle)
+  const result = geminiAttempt.ok
+    ? geminiAttempt.result
+    : {
+        ...viaRules(interview, lifestyle),
+        raw: {
+          engine: 'rule_based_fallback',
+          llm_configured: isLlmConfigured(),
+          llm_error: geminiAttempt.error || null,
+        },
+      }
 
   await SpecialistRecommendation.deleteMany({ health_interview_id: interviewId })
   const row = await SpecialistRecommendation.create({
@@ -208,6 +231,19 @@ export async function findRecommendationByInterview(interviewId, actor) {
     created_at: -1,
   })
   return row ? row.toPublicJSON() : null
+}
+
+/**
+ * Prefer an LLM-backed recommendation. Re-runs when missing or when a stale
+ * rules recommendation exists and an LLM key is configured.
+ */
+export async function ensureGeminiRecommendation(interviewId, actor, { force = false } = {}) {
+  const existing = await findRecommendationByInterview(interviewId, actor)
+  const llmSources = ['gemini', 'groq']
+  if (!force && existing && llmSources.includes(existing?.source)) return existing
+  if (!force && existing && !isLlmConfigured()) return existing
+  if (!force && existing?.source === 'rules' && !isLlmConfigured()) return existing
+  return recommendSpecialist(interviewId, actor)
 }
 
 export function allowedDepartments() {
@@ -242,23 +278,23 @@ export async function predictFromText(symptoms, duration = '', engine = 'auto') 
   }
 
   if (engine === 'gemini') {
-    const g = await viaGemini(interview, null)
-    if (!g) return null
+    const g = await viaLlm(interview, null)
+    if (!g.ok) return null
     return {
-      department: g.department,
-      priority: g.priority,
-      reason: g.reason,
-      source: 'gemini',
+      department: g.result.department,
+      priority: g.result.priority,
+      reason: g.result.reason,
+      source: g.result.source || 'gemini',
     }
   }
 
-  const g = await viaGemini(interview, null)
-  if (g) {
+  const g = await viaLlm(interview, null)
+  if (g.ok) {
     return {
-      department: g.department,
-      priority: g.priority,
-      reason: g.reason,
-      source: 'gemini',
+      department: g.result.department,
+      priority: g.result.priority,
+      reason: g.result.reason,
+      source: g.result.source || 'gemini',
     }
   }
   const r = viaRules(interview, null)

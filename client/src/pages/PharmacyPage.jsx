@@ -221,7 +221,7 @@ function MedicalDesk() {
             }
       const res = await createStockRequest(payload)
       setMessage(
-        `Request ${res?.data?.request?.request_number || ''} sent to admin — they will buy and add stock`,
+        `Request ${res?.data?.request?.request_number || ''} sent to admin - they will buy and add stock`,
       )
       setReqForm({
         medicine_id: '',
@@ -304,7 +304,7 @@ function MedicalDesk() {
   return (
     <main className="mx-auto max-w-3xl px-5 py-8 space-y-5" style={{ color: 'var(--cp-text)' }}>
       <div>
-        <h1 className="text-2xl font-semibold">Medicines desk</h1>
+        <h1 className="text-2xl font-semibold">Pharmacy</h1>
         <p className="mt-1 text-sm" style={{ color: 'var(--cp-muted)' }}>
           Give medicines · ask admin to buy stock
         </p>
@@ -513,10 +513,10 @@ function MedicalDesk() {
             className="w-full rounded-xl px-3 py-3 text-sm"
             style={field}
           >
-            <option value="">Select patient prescription…</option>
+            <option value="">Select patient prescription...</option>
             {(board?.by_prescription || []).map((rx) => (
               <option key={rx.prescription_id} value={rx.prescription_id}>
-                {rx.patient_name} — {rx.prescription_number} ({statusLabel(rx.dispense_status)})
+                {rx.patient_name} - {rx.prescription_number} ({statusLabel(rx.dispense_status)})
               </option>
             ))}
           </select>
@@ -558,7 +558,7 @@ function MedicalDesk() {
                       color: 'var(--cp-warn-text)',
                     }}
                   >
-                    {item.medicine_name} is not in stock list — ask admin to add it
+                    {item.medicine_name} is not in stock list - ask admin to add it
                   </p>
                 ),
               )}
@@ -571,7 +571,7 @@ function MedicalDesk() {
             className="w-full rounded-xl py-3 text-sm font-semibold disabled:opacity-50"
             style={{ background: 'var(--cp-accent)', color: 'var(--cp-accent-ink)' }}
           >
-            {busy ? 'Saving…' : 'Give medicines'}
+            {busy ? 'Saving...' : 'Give medicines'}
           </button>
         </form>
       )}
@@ -615,7 +615,7 @@ function MedicalDesk() {
                 className="w-full rounded-xl px-3 py-3 text-sm"
                 style={field}
               >
-                <option value="">Select medicine…</option>
+                <option value="">Select medicine...</option>
                 {medicines.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.name} (left {m.stock_qty})
@@ -690,7 +690,7 @@ function MedicalDesk() {
               className="w-full rounded-xl py-3 text-sm font-semibold disabled:opacity-50"
               style={{ background: 'var(--cp-accent)', color: 'var(--cp-accent-ink)' }}
             >
-              {busy ? 'Sending…' : 'Send request to admin'}
+              {busy ? 'Sending...' : 'Send request to admin'}
             </button>
           </form>
 
@@ -876,7 +876,7 @@ function PatientMedicineOrders() {
 
       {error && <p className="text-sm text-red-400">{error}</p>}
       {message && <p className="text-sm text-teal-300">{message}</p>}
-      {loading && <p className="text-sm text-slate-500">Loading…</p>}
+      {loading && <p className="text-sm text-slate-500">Loading...</p>}
 
       {!loading && (
         <form onSubmit={handleOrder} className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
@@ -959,7 +959,7 @@ function PatientMedicineOrders() {
             disabled={busy || !selected}
             className="rounded-lg bg-teal-500 px-4 py-2 text-sm font-medium text-slate-950 disabled:opacity-60"
           >
-            {busy ? 'Placing…' : 'Place order'}
+            {busy ? 'Placing...' : 'Place order'}
           </button>
         </form>
       )}
@@ -1211,7 +1211,7 @@ function StaffPharmacy() {
       })
       const order = res?.data?.order
       setMessage(
-        `Dispensed ${order?.order_number || ''} to ${res?.data?.patient_name || 'patient'} — stock updated`,
+        `Dispensed ${order?.order_number || ''} to ${res?.data?.patient_name || 'patient'} - stock updated`,
       )
       setDispenseForm({ prescription_id: '', notes: '' })
       setTab('status')
@@ -1306,7 +1306,7 @@ function StaffPharmacy() {
                   </p>
                   <p className="mt-1 text-xs text-slate-400">
                     From {r.requested_by_name || 'medical'}
-                    {r.notes ? ` — ${r.notes}` : ''}
+                    {r.notes ? ` - ${r.notes}` : ''}
                   </p>
                 </div>
                 <span className="rounded bg-slate-800 px-2 py-0.5 text-xs capitalize text-slate-300">
@@ -1333,7 +1333,7 @@ function StaffPharmacy() {
                           unit_price: Number(price),
                           quantity: Number(qty),
                         })
-                        setMessage(`Approved ${r.medicine_name} — stock updated`)
+                        setMessage(`Approved ${r.medicine_name} - stock updated`)
                         await loadStockRequests()
                         await loadMedicines(1, medQuery)
                       } catch (err) {
@@ -1613,6 +1613,9 @@ function StaffPharmacy() {
           className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900/70 p-5"
         >
           <h2 className="text-sm font-medium text-slate-300">Give medicines from prescription</h2>
+          <p className="text-xs text-slate-500">
+            Quantity given x medicine price creates a Medicine fee bill for the patient to pay.
+          </p>
           <label className="block text-sm">
             <span className="text-slate-400">Issued prescription</span>
             <select
@@ -1699,7 +1702,7 @@ function StaffPharmacy() {
             disabled={busy}
             className="rounded-xl bg-teal-500 px-5 py-2.5 text-sm font-medium text-slate-950 hover:bg-teal-400 disabled:opacity-50"
           >
-            {busy ? 'Dispensing…' : 'Give medicines & update stock'}
+            {busy ? 'Dispensing...' : 'Give medicines & update stock'}
           </button>
         </form>
       )}
@@ -1717,7 +1720,7 @@ function StaffPharmacy() {
               <option value="">Patient</option>
               {patients.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.patient_code} — {p.full_name}
+                  {p.patient_code} - {p.full_name}
                 </option>
               ))}
             </select>
@@ -1833,16 +1836,34 @@ function StaffPharmacy() {
             onSubmit={async (e) => {
               e.preventDefault()
               setBusy(true)
+              setError('')
+              setMessage('')
               try {
-                await createPharmacyMedicine({
-                  name: newMed.name,
-                  strength: newMed.strength || null,
-                  form: newMed.form || null,
-                  unit_price: Number(newMed.unit_price),
-                  stock_qty: Number(newMed.stock_qty || 0),
-                  reorder_level: Number(newMed.reorder_level || 10),
+                const price = Number(newMed.unit_price)
+                const stockQty = Number(newMed.stock_qty)
+                if (!String(newMed.name || '').trim()) {
+                  throw new Error('Medicine name is required')
+                }
+                if (Number.isNaN(price) || price < 0) {
+                  throw new Error('Enter a valid unit price')
+                }
+                if (Number.isNaN(stockQty) || stockQty < 0) {
+                  throw new Error('Enter a valid opening stock quantity')
+                }
+                const res = await createPharmacyMedicine({
+                  name: String(newMed.name).trim(),
+                  strength: String(newMed.strength || '').trim() || null,
+                  form: newMed.form || 'Tablet',
+                  unit_price: price,
+                  stock_qty: stockQty,
+                  reorder_level: Math.max(0, Number(newMed.reorder_level) || 10),
                 })
-                setMessage('Medicine added')
+                const created = res?.data?.medicine
+                setMessage(
+                  created
+                    ? `Added ${created.name} (${created.sku}) · stock ${created.stock_qty}`
+                    : 'Medicine added',
+                )
                 setNewMed({
                   name: '',
                   strength: '',
@@ -1851,56 +1872,197 @@ function StaffPharmacy() {
                   stock_qty: '0',
                   reorder_level: '10',
                 })
-                await loadMedicines(1, medQuery)
+                setMedPage(1)
+                await loadMedicines(1, '')
+                setMedQuery('')
               } catch (err) {
-                setError(err?.response?.data?.message || err.message)
+                setError(err?.response?.data?.message || err.message || 'Could not add medicine')
               } finally {
                 setBusy(false)
               }
             }}
-            className="grid gap-2 rounded-2xl border border-slate-800 bg-slate-900/70 p-5 sm:grid-cols-3"
+            className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/70 p-5"
           >
-            <input
-              required
-              placeholder="Name"
-              value={newMed.name}
-              onChange={(e) => setNewMed((m) => ({ ...m, name: e.target.value }))}
-              className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
-            />
-            <input
-              required
-              type="number"
-              step="0.01"
-              placeholder="Price"
-              value={newMed.unit_price}
-              onChange={(e) => setNewMed((m) => ({ ...m, unit_price: e.target.value }))}
-              className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
-            />
-            <button type="submit" className="rounded-lg bg-teal-500 px-3 py-2 text-sm font-medium text-slate-950">
-              Add medicine
+            <div>
+              <p className="text-sm font-medium text-slate-200">Add medicine to inventory</p>
+              <p className="mt-1 text-xs text-slate-500">
+                Creates a catalog item with opening stock. Medical staff can later request restocks.
+              </p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block text-sm">
+                <span className="text-slate-400">Name</span>
+                <input
+                  required
+                  placeholder="e.g. Amoxicillin"
+                  value={newMed.name}
+                  onChange={(e) => setNewMed((m) => ({ ...m, name: e.target.value }))}
+                  className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                />
+              </label>
+              <label className="block text-sm">
+                <span className="text-slate-400">Strength</span>
+                <input
+                  placeholder="e.g. 250 mg"
+                  value={newMed.strength}
+                  onChange={(e) => setNewMed((m) => ({ ...m, strength: e.target.value }))}
+                  className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                />
+              </label>
+              <label className="block text-sm">
+                <span className="text-slate-400">Form</span>
+                <select
+                  value={newMed.form}
+                  onChange={(e) => setNewMed((m) => ({ ...m, form: e.target.value }))}
+                  className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                >
+                  <option>Tablet</option>
+                  <option>Capsule</option>
+                  <option>Syrup</option>
+                  <option>Injection</option>
+                  <option>Cream</option>
+                  <option>Sachet</option>
+                  <option>Other</option>
+                </select>
+              </label>
+              <label className="block text-sm">
+                <span className="text-slate-400">Unit price (INR)</span>
+                <input
+                  required
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  placeholder="0.00"
+                  value={newMed.unit_price}
+                  onChange={(e) => setNewMed((m) => ({ ...m, unit_price: e.target.value }))}
+                  className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                />
+              </label>
+              <label className="block text-sm">
+                <span className="text-slate-400">Opening stock qty</span>
+                <input
+                  required
+                  type="number"
+                  min="0"
+                  step="1"
+                  placeholder="0"
+                  value={newMed.stock_qty}
+                  onChange={(e) => setNewMed((m) => ({ ...m, stock_qty: e.target.value }))}
+                  className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                />
+              </label>
+              <label className="block text-sm">
+                <span className="text-slate-400">Reorder level</span>
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  placeholder="10"
+                  value={newMed.reorder_level}
+                  onChange={(e) => setNewMed((m) => ({ ...m, reorder_level: e.target.value }))}
+                  className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+                />
+              </label>
+            </div>
+            <button
+              type="submit"
+              disabled={busy}
+              className="rounded-lg bg-teal-500 px-4 py-2.5 text-sm font-medium text-slate-950 disabled:opacity-60"
+            >
+              {busy ? 'Adding...' : 'Add medicine'}
             </button>
           </form>
+
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="block min-w-[12rem] flex-1 text-sm">
+              <span className="text-slate-400">Search inventory</span>
+              <input
+                value={medQuery}
+                onChange={(e) => setMedQuery(e.target.value)}
+                placeholder="Name or SKU"
+                className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+              />
+            </label>
+            <button
+              type="button"
+              onClick={() => {
+                setMedPage(1)
+                loadMedicines(1, medQuery)
+              }}
+              className="rounded-lg border border-slate-700 px-3 py-2 text-sm hover:border-teal-500"
+            >
+              Search
+            </button>
+          </div>
+
           <div className="overflow-hidden rounded-2xl border border-slate-800">
             <table className="min-w-full text-left text-sm">
               <thead className="border-b border-slate-800 text-slate-400">
                 <tr>
                   <th className="px-4 py-3">Medicine</th>
+                  <th className="px-4 py-3">SKU</th>
                   <th className="px-4 py-3">Price</th>
                   <th className="px-4 py-3">Stock</th>
                   <th className="px-4 py-3">Adjust</th>
                 </tr>
               </thead>
               <tbody>
+                {medicines.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-6 text-slate-500">
+                      No medicines in this list.
+                    </td>
+                  </tr>
+                )}
                 {medicines.map((m) => (
                   <tr key={m.id} className="border-t border-slate-800/80">
-                    <td className="px-4 py-3">{m.name}</td>
+                    <td className="px-4 py-3">
+                      <p className="font-medium text-slate-100">{m.name}</p>
+                      <p className="text-xs text-slate-500">
+                        {[m.strength, m.form].filter(Boolean).join(' · ') || '-'}
+                        {m.is_low_stock ? ' · low stock' : ''}
+                      </p>
+                    </td>
+                    <td className="px-4 py-3 text-slate-400">{m.sku}</td>
                     <td className="px-4 py-3">{money(m.unit_price)}</td>
                     <td className="px-4 py-3">{m.stock_qty}</td>
                     <td className="px-4 py-3 space-x-2">
-                      <button type="button" onClick={() => adjustPharmacyStock(m.id, { delta: 10 }).then(() => loadMedicines(medPage, medQuery))} className="text-teal-400">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={async () => {
+                          setBusy(true)
+                          setError('')
+                          try {
+                            await adjustPharmacyStock(m.id, { delta: 10 })
+                            await loadMedicines(medPage, medQuery)
+                          } catch (err) {
+                            setError(err?.response?.data?.message || err.message)
+                          } finally {
+                            setBusy(false)
+                          }
+                        }}
+                        className="text-teal-400 hover:underline disabled:opacity-50"
+                      >
                         +10
                       </button>
-                      <button type="button" onClick={() => adjustPharmacyStock(m.id, { delta: -1 }).then(() => loadMedicines(medPage, medQuery))} className="text-red-400">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={async () => {
+                          setBusy(true)
+                          setError('')
+                          try {
+                            await adjustPharmacyStock(m.id, { delta: -1 })
+                            await loadMedicines(medPage, medQuery)
+                          } catch (err) {
+                            setError(err?.response?.data?.message || err.message)
+                          } finally {
+                            setBusy(false)
+                          }
+                        }}
+                        className="text-red-400 hover:underline disabled:opacity-50"
+                      >
                         -1
                       </button>
                     </td>
@@ -1911,10 +2073,23 @@ function StaffPharmacy() {
           </div>
           {medPagination && (
             <div className="flex gap-2">
-              <button type="button" disabled={medPage <= 1} onClick={() => setMedPage((p) => p - 1)} className="rounded border border-slate-700 px-2 py-1 text-sm disabled:opacity-40">
+              <button
+                type="button"
+                disabled={medPage <= 1 || busy}
+                onClick={() => setMedPage((p) => p - 1)}
+                className="rounded border border-slate-700 px-2 py-1 text-sm disabled:opacity-40"
+              >
                 Prev
               </button>
-              <button type="button" disabled={medPage >= medPagination.total_pages} onClick={() => setMedPage((p) => p + 1)} className="rounded border border-slate-700 px-2 py-1 text-sm disabled:opacity-40">
+              <span className="self-center text-xs text-slate-500">
+                Page {medPagination.page} / {medPagination.total_pages}
+              </span>
+              <button
+                type="button"
+                disabled={medPage >= medPagination.total_pages || busy}
+                onClick={() => setMedPage((p) => p + 1)}
+                className="rounded border border-slate-700 px-2 py-1 text-sm disabled:opacity-40"
+              >
                 Next
               </button>
             </div>

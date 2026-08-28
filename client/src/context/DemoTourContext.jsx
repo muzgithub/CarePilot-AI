@@ -1,5 +1,6 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { getStoredToken, setStoredToken } from '../api/client'
 import { useAuth } from './AuthContext'
 import { DEMO_ACCOUNTS, DEMO_TOURS, listDemoToursForRole } from '../demo/tours'
 import { homePathForRole } from '../utils/roleHome'
@@ -7,8 +8,9 @@ import { homePathForRole } from '../utils/roleHome'
 const DemoTourContext = createContext(null)
 
 export function DemoTourProvider({ children }) {
-  const { user, switchAccount } = useAuth()
+  const { user, switchAccount, logout, refreshUser } = useAuth()
   const navigate = useNavigate()
+  const preDemoSessionRef = useRef(null)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [tourId, setTourId] = useState(null)
   const [stepIndex, setStepIndex] = useState(0)
@@ -24,6 +26,32 @@ export function DemoTourProvider({ children }) {
 
   const canSwitchRoles = !user?.role || user.role === 'admin' || user.role === 'navigator'
 
+  const capturePreDemoSession = useCallback(() => {
+    if (preDemoSessionRef.current) return
+    preDemoSessionRef.current = {
+      token: getStoredToken(),
+      path: `${window.location.pathname}${window.location.search}`,
+    }
+  }, [])
+
+  const restorePreDemoSession = useCallback(async () => {
+    const saved = preDemoSessionRef.current
+    preDemoSessionRef.current = null
+    if (!saved) return
+
+    if (saved.token) {
+      setStoredToken(saved.token)
+      const restoredUser = await refreshUser()
+      const fallback = homePathForRole(restoredUser?.role)
+      const dest = saved.path?.startsWith('/app') ? saved.path : fallback
+      navigate(dest || fallback, { replace: true })
+      return
+    }
+
+    await logout()
+    navigate('/', { replace: true })
+  }, [logout, refreshUser, navigate])
+
   const ensureRole = useCallback(
     async (asRole) => {
       if (!asRole) return
@@ -31,7 +59,7 @@ export function DemoTourProvider({ children }) {
       if (!canSwitchRoles) return
       const account = DEMO_ACCOUNTS[asRole]
       if (!account) return
-      if (user?.role === asRole && user?.email === account.email) return
+      if (user?.email === account.email) return
 
       setBusy(true)
       try {
@@ -71,13 +99,14 @@ export function DemoTourProvider({ children }) {
       }
       const nextTour = DEMO_TOURS[id]
       if (!nextTour) return
+      capturePreDemoSession()
       setPickerOpen(false)
       setTourId(id)
       setStepIndex(0)
       setError('')
       await applyStep(nextTour, 0)
     },
-    [applyStep, user?.role],
+    [applyStep, user?.role, capturePreDemoSession],
   )
 
   const openPicker = useCallback(() => {
@@ -86,6 +115,7 @@ export function DemoTourProvider({ children }) {
     // One tour only (patient / doctor / medical) → start it right away.
     if (available.length === 1) {
       const only = available[0]
+      capturePreDemoSession()
       setPickerOpen(false)
       setTourId(only.id)
       setStepIndex(0)
@@ -93,16 +123,18 @@ export function DemoTourProvider({ children }) {
       return
     }
     setPickerOpen(true)
-  }, [user?.role, applyStep])
+  }, [user?.role, applyStep, capturePreDemoSession])
 
   const closePicker = useCallback(() => setPickerOpen(false), [])
 
-  const stopTour = useCallback(() => {
+  const stopTour = useCallback(async () => {
     setTourId(null)
     setStepIndex(0)
     setError('')
     setBusy(false)
-  }, [])
+    setPickerOpen(false)
+    await restorePreDemoSession()
+  }, [restorePreDemoSession])
 
   const goToStep = useCallback(
     async (index) => {
@@ -117,12 +149,16 @@ export function DemoTourProvider({ children }) {
   const next = useCallback(async () => {
     if (!tour) return
     if (stepIndex >= tour.steps.length - 1) {
-      stopTour()
-      if (user?.role) navigate(homePathForRole(user.role))
+      setTourId(null)
+      setStepIndex(0)
+      setError('')
+      setBusy(false)
+      setPickerOpen(false)
+      await restorePreDemoSession()
       return
     }
     await goToStep(stepIndex + 1)
-  }, [tour, stepIndex, stopTour, user, navigate, goToStep])
+  }, [tour, stepIndex, restorePreDemoSession, goToStep])
 
   const back = useCallback(async () => {
     if (!tour || stepIndex <= 0) return

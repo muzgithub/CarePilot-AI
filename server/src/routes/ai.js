@@ -4,6 +4,7 @@ import { runCareNavigationAgent } from '../services/careNavigationAgentService.j
 import { goldenCases, runRoutingEval } from '../services/routingEvalService.js'
 import {
   assignDoctor,
+  findActiveAssignmentForPatient,
   findMyActiveAssignment,
   suggestionsForInterview,
 } from '../services/assignmentService.js'
@@ -54,6 +55,16 @@ assignmentRouter.get('/mine', requireRoles('patient'), async (req, res, next) =>
     return success(res, { assignment })
   } catch (err) {
     if (err.status) return error(res, err.message, err.status)
+    return next(err)
+  }
+})
+
+assignmentRouter.get('/active', async (req, res, next) => {
+  try {
+    const assignment = await findActiveAssignmentForPatient(req.query.patient_id, req.user)
+    return success(res, { assignment })
+  } catch (err) {
+    if (err.status) return error(res, err.message, err.status, err.errors)
     return next(err)
   }
 })

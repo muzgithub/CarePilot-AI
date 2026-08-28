@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 280" fill="none" aria-hidden="true">
+  <defs>
+    <linearGradient id="hb-accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0891b2"/>
+      <stop offset="100%" stop-color="#6366f1"/>
+    </linearGradient>
+    <linearGradient id="hb-screen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#f8fafc"/>
+    </linearGradient>
+    <filter id="hb-shadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#0891b2" flood-opacity="0.18"/>
+    </filter>
+  </defs>
+
+  <circle cx="60" cy="48" r="36" fill="#06b6d4" fill-opacity="0.1"/>
+  <circle cx="340" cy="220" r="44" fill="#6366f1" fill-opacity="0.08"/>
+
+  <g filter="url(#hb-shadow)" transform="translate(72 24)">
+    <rect width="256" height="232" rx="24" fill="#0f172a"/>
+    <rect x="12" y="12" width="232" height="208" rx="18" fill="url(#hb-screen)"/>
+
+    <!-- status bar -->
+    <rect x="28" y="28" width="72" height="10" rx="5" fill="#ecfeff"/>
+    <rect x="108" y="30" width="40" height="6" rx="3" fill="#e2e8f0"/>
+    <circle cx="220" cy="33" r="8" fill="#99f6e4"/>
+
+    <!-- header -->
+    <rect x="28" y="52" width="120" height="12" rx="6" fill="#0891b2" fill-opacity="0.35"/>
+    <rect x="28" y="70" width="80" height="8" rx="4" fill="#cbd5e1"/>
+
+    <!-- appointment cards -->
+    <rect x="28" y="92" width="196" height="44" rx="12" fill="#ecfeff" stroke="#67e8f9" stroke-width="1.5"/>
+    <circle cx="48" cy="114" r="12" fill="url(#hb-accent)"/>
+    <path d="M44 114h8M48 110v8" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>
+    <rect x="68" y="104" width="88" height="8" rx="4" fill="#0891b2" fill-opacity="0.3"/>
+    <rect x="68" y="118" width="56" height="6" rx="3" fill="#cbd5e1"/>
+    <rect x="168" y="106" width="44" height="16" rx="8" fill="url(#hb-accent)"/>
+
+    <rect x="28" y="146" width="196" height="44" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+    <circle cx="48" cy="168" r="12" fill="#eef2ff"/>
+    <path d="M42 168l4 4 8-8" stroke="#4f46e5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="68" y="158" width="72" height="8" rx="4" fill="#e2e8f0"/>
+    <rect x="68" y="172" width="48" height="6" rx="3" fill="#f1f5f9"/>
+
+    <!-- chart strip -->
+    <rect x="28" y="200" width="196" height="12" rx="6" fill="#f1f5f9"/>
+    <rect x="28" y="200" width="124" height="12" rx="6" fill="url(#hb-accent)" opacity="0.85"/>
+  </g>
+</svg>

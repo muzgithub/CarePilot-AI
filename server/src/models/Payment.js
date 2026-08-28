@@ -32,6 +32,23 @@ const paymentSchema = new mongoose.Schema(
     created_by_user_id: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     paid_at: { type: Date, default: null },
     notes: { type: String, default: null },
+    /** Links multiple payments from one combined checkout */
+    batch_group_id: { type: String, default: null, index: true },
+    payment_channel: {
+      type: String,
+      enum: ['simulated', 'razorpay', 'manual'],
+      default: 'simulated',
+      index: true,
+    },
+    received_by_user_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+      index: true,
+    },
+    gateway_order_id: { type: String, default: null, index: true },
+    gateway_payment_id: { type: String, default: null },
+    manual_note: { type: String, default: null },
   },
   { timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' } },
 )
@@ -51,5 +68,9 @@ paymentSchema.statics.nextNumber = async function nextNumber(when = new Date()) 
   }
   return `${prefix}${String(seq).padStart(4, '0')}`
 }
+
+paymentSchema.index({ status: 1, patient_id: 1 })
+paymentSchema.index({ appointment_id: 1, status: 1 })
+paymentSchema.index({ pharmacy_order_id: 1, status: 1 })
 
 export const Payment = mongoose.model('Payment', paymentSchema)

@@ -5,6 +5,7 @@
  * Password for all: Password@123
  */
 import { connectDb } from '../config/db.js'
+import { seedSiteContentFromDefaults } from '../services/siteContentService.js'
 import { User } from '../models/User.js'
 import { Patient } from '../models/Patient.js'
 import { Doctor, defaultWorkingHours } from '../models/Doctor.js'
@@ -24,7 +25,8 @@ const DEMO_MEDICINES = [
 const DEMO_PASSWORD = 'Password@123'
 
 const DEMO_USERS = [
-  { email: 'admin@carepilot.local', full_name: 'System Admin', role: 'admin' },
+  { email: 'muzafarahmed840@gmail.com', full_name: 'System Admin', role: 'admin' },
+  { email: 'admin@carepilot.local', full_name: 'Demo Admin', role: 'admin' },
   { email: 'patient@carepilot.local', full_name: 'Demo Patient', role: 'patient' },
   { email: 'doctor@carepilot.local', full_name: 'Demo Doctor', role: 'doctor' },
   { email: 'medical@carepilot.local', full_name: 'Demo Medical', role: 'medical' },
@@ -70,6 +72,8 @@ async function upsertUser(spec, passwordHash) {
     user.role = spec.role
     user.password_hash = passwordHash
     user.is_active = true
+    user.email_verified = true
+    user.email_verified_at = user.email_verified_at || new Date()
     await user.save()
     console.log(`  updated user: ${email} (${spec.role})`)
   } else {
@@ -79,6 +83,8 @@ async function upsertUser(spec, passwordHash) {
       role: spec.role,
       password_hash: passwordHash,
       is_active: true,
+      email_verified: true,
+      email_verified_at: new Date(),
     })
     console.log(`  created user: ${email} (${spec.role})`)
   }
@@ -197,7 +203,12 @@ async function seed() {
     console.log(`  medicine created: ${med.sku} ${med.name}`)
   }
 
+  await seedSiteContentFromDefaults()
+  console.log('  site content cms seeded (en/hi/ta if missing)')
+
   console.log('[seed] done')
+  console.log('[seed] demo payments: complete a visit + Give → pending fees on Payments')
+  console.log('[seed] Razorpay: set RAZORPAY_KEY_ID + RAZORPAY_KEY_SECRET in server/.env for online pay demo')
   process.exit(0)
 }
 

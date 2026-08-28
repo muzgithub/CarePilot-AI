@@ -4,16 +4,39 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 import mongoose from 'mongoose'
 import { DISCLAIMER } from '../config/constants.js'
+import { Appointment } from '../models/Appointment.js'
+import { Doctor } from '../models/Doctor.js'
 import { MedicalReport } from '../models/MedicalReport.js'
 import { Patient } from '../models/Patient.js'
 import { canAccessPatient, doctorAccessiblePatientIds } from './patientService.js'
-import { generateJson, isGeminiConfigured } from '../utils/gemini.js'
+import { doctorHasIncomingReferral } from './referralService.js'
+import {
+  extractDocumentContent,
+  notifyCareDocumentStakeholders,
+  parseLabItems,
+  summarizeExtracted,
+} from './documentExtractService.js'
 import { applyPatientIdScope } from '../utils/scopeFilters.js'
+import { matchReportToPayment } from './paymentMatchService.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const STORAGE_DIR = path.resolve(__dirname, '../../storage/reports')
-const MAX_BYTES = 5 * 1024 * 1024
-const ALLOWED_EXT = ['txt', 'md', 'csv', 'pdf', 'log']
+const MAX_BYTES = 8 * 1024 * 1024
+export const REPORT_ALLOWED_EXT = [
+  'txt',
+  'md',
+  'csv',
+  'pdf',
+  'log',
+  'jpg',
+  'jpeg',
+  'png',
+  'webp',
+  'gif',
+  'bmp',
+  'tif',
+  'tiff',
+]
 
 function httpError(message, status, errors = null) {
   const err = new Error(message)
@@ -22,12 +45,7 @@ function httpError(message, status, errors = null) {
   return err
 }
 
-function limitText(text, max = 12000) {
-  const s = String(text || '')
-  return s.length <= max ? s : `${s.slice(0, max)}…`
-}
-
-function mapRow(row, patient = null, full = false) {
+function mapRow(row, patient = null, full = false, extra = {}) {
   const data = {
     id: row._id.toString(),
     patient_id: row.patient_id.toString(),
@@ -41,24 +59,64 @@ function mapRow(row, patient = null, full = false) {
     status: row.status,
     summary_text: row.summary_text,
     summary_source: row.summary_source,
+    extraction_source: row.extraction_source || 'none',
+    lab_items_count: (row.lab_items || []).length,
+    unavailable_tests_count: (row.unavailable_tests || []).length,
     created_at: row.created_at,
     updated_at: row.updated_at,
+    is_image: /\.(jpe?g|png|webp|gif|bmp|tiff?)$/i.test(row.file_name || ''),
+    matched_payment_id: row.matched_payment_id ? row.matched_payment_id.toString() : null,
+    detected_amount: row.detected_amount ?? null,
+    ...extra,
   }
   if (full) {
     data.extracted_text = row.extracted_text
     data.stored_path = row.stored_path
+    data.lab_items = row.lab_items || []
+    data.unavailable_tests = row.unavailable_tests || []
   }
   return data
 }
 
-async function canAccessReport(actor, report) {
+/**
+ * Referred doctors see all prior reports for the patient.
+ * Otherwise only reports from their own care window.
+ */
+async function doctorMayViewReport(actor, reportRow) {
+  const patient = await Patient.findById(reportRow.patient_id)
+  if (!patient || !(await canAccessPatient(actor, patient))) return false
+
+  const me = await Doctor.findOne({ user_id: actor._id })
+  if (!me) return false
+
+  if (await doctorHasIncomingReferral(me._id, reportRow.patient_id)) return true
+
+  if (reportRow.uploaded_by_user_id && String(reportRow.uploaded_by_user_id) === String(actor._id)) {
+    return true
+  }
+
+  const firstVisit = await Appointment.findOne({
+    doctor_id: me._id,
+    patient_id: reportRow.patient_id,
+  }).sort({ scheduled_at: 1 })
+
+  if (!firstVisit) return false
+  return new Date(reportRow.created_at) >= new Date(firstVisit.scheduled_at)
+}
+
+async function canAccessReport(actor, reportMappedOrRow) {
   if (['admin', 'navigator'].includes(actor.role)) return true
   if (actor.role === 'patient') {
-    return report.patient_user_id && String(report.patient_user_id) === String(actor._id)
+    const uid = reportMappedOrRow.patient_user_id
+    return uid && String(uid) === String(actor._id)
   }
   if (actor.role === 'doctor') {
-    const patient = await Patient.findById(report.patient_id)
-    return patient ? canAccessPatient(actor, patient) : false
+    const id = reportMappedOrProp.id || reportMappedOrProp._id
+    const row = reportMappedOrProp.file_name
+      ? reportMappedOrProp
+      : await MedicalReport.findById(id)
+    if (!row) return false
+    return doctorMayViewReport(actor, row)
   }
   return false
 }
@@ -80,17 +138,25 @@ export async function listReports(actor, query = {}) {
     await applyPatientIdScope(actor, filter, query.patient_id)
   }
 
-  const total = await MedicalReport.countDocuments(filter)
-  const rows = await MedicalReport.find(filter)
-    .sort({ created_at: -1 })
-    .skip((page - 1) * perPage)
-    .limit(perPage)
-
-  const items = []
-  for (const row of rows) {
+  const allRows = await MedicalReport.find(filter).sort({ created_at: -1 }).limit(500)
+  const visible = []
+  for (const row of allRows) {
+    if (actor.role === 'doctor') {
+      if (!(await doctorMayViewReport(actor, row))) continue
+    }
     const patient = await Patient.findById(row.patient_id)
-    items.push(mapRow(row, patient))
+    const me = actor.role === 'doctor' ? await Doctor.findOne({ user_id: actor._id }) : null
+    const referred = me ? await doctorHasIncomingReferral(me._id, row.patient_id) : false
+    visible.push(
+      mapRow(row, patient, false, {
+        prior_visible_via_referral: Boolean(referred),
+      }),
+    )
   }
+
+  const total = visible.length
+  const start = (page - 1) * perPage
+  const items = visible.slice(start, start + perPage)
 
   return {
     items,
@@ -98,68 +164,14 @@ export async function listReports(actor, query = {}) {
       page,
       per_page: perPage,
       total,
-      total_pages: Math.max(1, Math.ceil(total / perPage)),
+      total_pages: Math.max(1, Math.ceil(total / perPage) || 1),
     },
+    allowed_extensions: REPORT_ALLOWED_EXT,
+    access_note:
+      actor.role === 'doctor'
+        ? 'Prior doctors’ lab reports appear only if that patient was referred to you.'
+        : null,
     disclaimer: DISCLAIMER,
-  }
-}
-
-async function extractText(filePath, ext) {
-  if (['txt', 'md', 'csv', 'log'].includes(ext)) {
-    try {
-      const text = await fs.readFile(filePath, 'utf8')
-      return limitText(text.trim())
-    } catch {
-      return ''
-    }
-  }
-  if (ext === 'pdf') {
-    try {
-      const raw = await fs.readFile(filePath)
-      const str = raw.toString('latin1')
-      let text = ''
-      const re = /\((\\.|[^\\)])*\)/g
-      let m
-      while ((m = re.exec(str))) {
-        let chunk = m[0].slice(1, -1)
-        chunk = chunk.replace(/\\n/g, '\n').replace(/\\r/g, '').replace(/\\t/g, '\t')
-        chunk = chunk.replace(/\\(.)/g, '$1')
-        if (/[A-Za-z0-9]/.test(chunk)) text += `${chunk} `
-      }
-      return limitText(text.replace(/\s+/g, ' ').trim())
-    } catch {
-      return ''
-    }
-  }
-  return ''
-}
-
-async function summarize(title, extracted) {
-  if (!String(extracted || '').trim()) {
-    return {
-      source: 'none',
-      text: `Could not extract readable text from this file. ${DISCLAIMER}`,
-    }
-  }
-
-  if (isGeminiConfigured()) {
-    const json = await generateJson(
-      `Summarize this medical report for a licensed clinician. Never diagnose. Do not invent values. Max 180 words. End with: ${DISCLAIMER}
-Return JSON {"summary":"..."}
-Title: ${title}
-Text: ${extracted.slice(0, 8000)}`,
-    )
-    if (json?.summary) {
-      let summary = String(json.summary).trim()
-      if (!summary.includes('not a medical diagnosis')) summary += ` ${DISCLAIMER}`
-      return { source: 'gemini', text: summary }
-    }
-  }
-
-  const snippet = limitText(extracted, 500)
-  return {
-    source: 'rules',
-    text: `Care coordinator report briefing for "${title}" (not a diagnosis). Key extracted content: ${snippet} ${DISCLAIMER}`,
   }
 }
 
@@ -169,7 +181,7 @@ export async function findReport(id, actor) {
   if (!row) return null
   const patient = await Patient.findById(row.patient_id)
   const report = mapRow(row, patient, true)
-  if (!(await canAccessReport(actor, report))) throw httpError('Forbidden', 403)
+  if (!(await canAccessReport(actor, row))) throw httpError('Forbidden', 403)
   report.disclaimer = DISCLAIMER
   return report
 }
@@ -194,14 +206,14 @@ export async function uploadReport(actor, fields, file) {
 
   if (!file) throw httpError('Validation failed', 422, { file: 'A report file is required.' })
   if (!file.size || file.size > MAX_BYTES) {
-    throw httpError('Validation failed', 422, { file: 'File must be between 1 byte and 5MB.' })
+    throw httpError('Validation failed', 422, { file: 'File must be between 1 byte and 8MB.' })
   }
 
   const original = file.originalname || 'report.txt'
   const ext = path.extname(original).replace('.', '').toLowerCase()
-  if (!ALLOWED_EXT.includes(ext)) {
+  if (!REPORT_ALLOWED_EXT.includes(ext)) {
     throw httpError('Validation failed', 422, {
-      file: `Allowed types: ${ALLOWED_EXT.join(', ')}`,
+      file: `Allowed types: ${REPORT_ALLOWED_EXT.join(', ')}`,
     })
   }
 
@@ -213,8 +225,9 @@ export async function uploadReport(actor, fields, file) {
   const dest = path.join(STORAGE_DIR, safeName)
   await fs.writeFile(dest, file.buffer)
 
-  const extracted = await extractText(dest, ext)
-  const summary = await summarize(title, extracted)
+  const extracted = await extractDocumentContent(dest, ext, file.mimetype, 'lab')
+  const labParsed = await parseLabItems(extracted.text)
+  const summary = await summarizeExtracted(title, extracted.text, 'lab')
   const relativePath = `storage/reports/${safeName}`
 
   const row = await MedicalReport.create({
@@ -224,11 +237,33 @@ export async function uploadReport(actor, fields, file) {
     file_name: original,
     stored_path: relativePath,
     mime_type: file.mimetype || null,
-    status: extracted ? 'processed' : 'failed',
-    extracted_text: extracted || null,
+    status: extracted.text ? 'processed' : 'failed',
+    extracted_text: extracted.text || null,
+    extraction_source: extracted.source || 'none',
     summary_text: summary.text,
     summary_source: summary.source,
+    lab_items: labParsed.lab_items || [],
+    unavailable_tests: labParsed.unavailable_tests || [],
   })
+
+  const paymentMatch = await matchReportToPayment(patientId, extracted.text)
+  if (paymentMatch) {
+    await MedicalReport.findByIdAndUpdate(row._id, {
+      matched_payment_id: paymentMatch.payment_id,
+      detected_amount: paymentMatch.detected_amount,
+    })
+  }
+
+  try {
+    await notifyCareDocumentStakeholders({
+      patient,
+      title,
+      kind: 'lab',
+      ctaUrl: '/app/reports',
+    })
+  } catch {
+    /* best-effort */
+  }
 
   return findReport(row._id.toString(), actor)
 }
@@ -240,10 +275,13 @@ export async function resummarizeReport(id, actor) {
   if (!report.extracted_text) {
     throw httpError('No extracted text available to summarize', 400)
   }
-  const summary = await summarize(report.title, report.extracted_text)
+  const summary = await summarizeExtracted(report.title, report.extracted_text, 'lab')
+  const labParsed = await parseLabItems(report.extracted_text)
   await MedicalReport.findByIdAndUpdate(id, {
     summary_text: summary.text,
     summary_source: summary.source,
+    lab_items: labParsed.lab_items || [],
+    unavailable_tests: labParsed.unavailable_tests || [],
     status: 'processed',
   })
   return findReport(id, actor)

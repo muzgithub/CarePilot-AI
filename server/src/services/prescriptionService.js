@@ -5,7 +5,8 @@ import { Patient } from '../models/Patient.js'
 import { PharmacyMedicine } from '../models/PharmacyMedicine.js'
 import { Prescription } from '../models/Prescription.js'
 import { canAccessPatient } from './patientService.js'
-import { generateJson, isGeminiConfigured } from '../utils/gemini.js'
+import { generateFromPrescription } from './followUpService.js'
+import { generateJsonWithMeta, isLlmConfigured } from '../utils/gemini.js'
 import { applyDoctorIdScope, applyPatientIdScope } from '../utils/scopeFilters.js'
 
 function httpError(message, status, errors = null) {
@@ -47,7 +48,21 @@ async function mapPrescription(row) {
     doctor_user_id: doctor?.user_id ? doctor.user_id.toString() : null,
     status: row.status,
     notes: row.notes,
+    source: row.source || 'structured',
+    scan_file_name: row.scan_file_name || null,
+    extracted_text: row.extracted_text || null,
+    extraction_source: row.extraction_source || 'none',
     items: (row.items || []).map(mapItem),
+    unavailable_items: (row.unavailable_items || []).map((item) => ({
+      medicine_name: item.medicine_name,
+      dosage: item.dosage,
+      frequency: item.frequency,
+      duration: item.duration,
+      instructions: item.instructions || null,
+      quantity: Number(item.quantity || 1),
+      reason: item.reason || 'Not in pharmacy inventory',
+      suggested_match: item.suggested_match || null,
+    })),
     explanation: row.explanation,
     explanation_source: row.explanation_source,
     explanation_generated_at: row.explanation_generated_at,
@@ -194,6 +209,132 @@ export async function createPrescription(input, actor) {
   return mapPrescription(row)
 }
 
+export async function uploadScannedPrescription(actor, fields, file) {
+  if (!['admin', 'navigator', 'doctor'].includes(actor.role)) throw httpError('Forbidden', 403)
+
+  const patientId = String(fields.patient_id || '').trim()
+  if (!mongoose.isValidObjectId(patientId)) {
+    throw httpError('Validation failed', 422, { patient_id: 'Patient is required.' })
+  }
+  const patient = await Patient.findById(patientId)
+  if (!patient) throw httpError('Patient not found', 404)
+  if (!(await canAccessPatient(actor, patient))) throw httpError('Forbidden', 403)
+
+  let doctor
+  if (actor.role === 'doctor') {
+    doctor = await Doctor.findOne({ user_id: actor._id })
+  } else if (fields.doctor_id && mongoose.isValidObjectId(fields.doctor_id)) {
+    doctor = await Doctor.findById(fields.doctor_id)
+  } else {
+    const { Assignment } = await import('../models/Assignment.js')
+    const asg = await Assignment.findOne({ patient_id: patientId, status: 'active' }).sort({
+      created_at: -1,
+    })
+    if (asg) doctor = await Doctor.findById(asg.doctor_id)
+  }
+  if (!doctor) throw httpError('Validation failed', 422, { doctor_id: 'Doctor is required.' })
+
+  if (!file) throw httpError('Validation failed', 422, { file: 'A prescription image/PDF is required.' })
+  if (!file.size || file.size > 8 * 1024 * 1024) {
+    throw httpError('Validation failed', 422, { file: 'File must be between 1 byte and 8MB.' })
+  }
+
+  const crypto = await import('crypto')
+  const fs = await import('fs/promises')
+  const path = await import('path')
+  const { fileURLToPath } = await import('url')
+  const {
+    extractDocumentContent,
+    notifyCareDocumentStakeholders,
+    parsePrescriptionItems,
+    summarizeExtracted,
+  } = await import('./documentExtractService.js')
+
+  const __dirname = path.dirname(fileURLToPath(import.meta.url))
+  const STORAGE_DIR = path.resolve(__dirname, '../../storage/prescriptions')
+  const ALLOWED = [
+    'pdf',
+    'jpg',
+    'jpeg',
+    'png',
+    'webp',
+    'gif',
+    'bmp',
+    'tif',
+    'tiff',
+    'txt',
+    'md',
+    'doc',
+    'docx',
+    'rtf',
+    'odt',
+  ]
+  const original = file.originalname || 'prescription.pdf'
+  const ext = path.extname(original).replace('.', '').toLowerCase()
+  if (!ALLOWED.includes(ext)) {
+    throw httpError('Validation failed', 422, { file: `Allowed: ${ALLOWED.join(', ')}` })
+  }
+
+  await fs.mkdir(STORAGE_DIR, { recursive: true })
+  const safeName = `rxscan_${new Date().toISOString().replace(/[-:TZ.]/g, '').slice(0, 14)}_${crypto.randomBytes(4).toString('hex')}.${ext}`
+  const dest = path.join(STORAGE_DIR, safeName)
+  await fs.writeFile(dest, file.buffer)
+
+  const extracted = await extractDocumentContent(dest, ext, file.mimetype, 'prescription')
+  const parsed = await parsePrescriptionItems(extracted.text)
+  let items = parsed.items
+  let unavailableItems = parsed.unavailable_items
+  if (!items.length && !unavailableItems.length) {
+    items = [
+      {
+        medicine_id: null,
+        medicine_name: 'Enter medicine from scan (OCR unreadable)',
+        dosage: 'As written',
+        frequency: 'As written',
+        duration: 'As written',
+        instructions:
+          'Could not read the uploaded image automatically. Type each medicine line below or re-upload a clearer photo.',
+        quantity: 1,
+        sort_order: 0,
+      },
+    ]
+  }
+  const summary = await summarizeExtracted(
+    `Scanned Rx — ${patient.full_name}`,
+    extracted.text,
+    'prescription',
+  )
+
+  const row = await Prescription.create({
+    prescription_number: await Prescription.nextNumber(),
+    patient_id: patientId,
+    doctor_id: doctor._id,
+    status: 'draft',
+    source: 'scan',
+    scan_file_name: original,
+    scan_stored_path: `storage/prescriptions/${safeName}`,
+    scan_mime_type: file.mimetype || null,
+    extracted_text: extracted.text || null,
+    extraction_source: extracted.source || 'none',
+    notes: summary.text,
+    items,
+    unavailable_items: unavailableItems,
+  })
+
+  try {
+    await notifyCareDocumentStakeholders({
+      patient,
+      title: row.prescription_number,
+      kind: 'prescription',
+      ctaUrl: '/app/prescriptions',
+    })
+  } catch {
+    /* best-effort */
+  }
+
+  return mapPrescription(row)
+}
+
 export async function updatePrescription(id, input, actor) {
   if (!['admin', 'navigator', 'doctor'].includes(actor.role)) throw httpError('Forbidden', 403)
   const row = await Prescription.findById(id)
@@ -224,6 +365,11 @@ export async function issuePrescription(id, actor) {
   row.status = 'issued'
   row.issued_at = new Date()
   await row.save()
+  try {
+    await generateFromPrescription(id, actor)
+  } catch {
+    /* best-effort medicine reminders */
+  }
   return mapPrescription(row)
 }
 
@@ -265,19 +411,20 @@ export async function explainPrescription(id, actor) {
   let explanation = null
   let source = 'rules'
 
-  if (isGeminiConfigured()) {
-    const json = await generateJson(
+  if (isLlmConfigured()) {
+    const meta = await generateJsonWithMeta(
       `Explain this prescription in plain language for a patient. Never diagnose. Return JSON:
 {"overview":"...","items":[{"medicine_name":"...","purpose":"...","dosage_guidance":"...","precautions":"..."}],"disclaimer":"..."}
 Prescription: ${JSON.stringify(mapped.items)}`,
     )
+    const json = meta.data
     if (json?.overview && Array.isArray(json.items)) {
       explanation = {
         overview: String(json.overview),
         items: json.items,
         disclaimer: json.disclaimer || DISCLAIMER,
       }
-      source = 'gemini'
+      source = meta.provider || 'gemini'
     }
   }
   if (!explanation) explanation = await rulesExplain(row)

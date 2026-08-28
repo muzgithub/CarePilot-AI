@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 420" fill="none" aria-hidden="true">
+  <defs>
+    <linearGradient id="hero-bg1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#06b6d4" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#6366f1" stop-opacity="0.08"/>
+    </linearGradient>
+    <linearGradient id="hero-bg2" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#6366f1" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#06b6d4" stop-opacity="0.06"/>
+    </linearGradient>
+    <linearGradient id="hero-screen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#f0fdfa"/>
+    </linearGradient>
+    <linearGradient id="hero-accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0891b2"/>
+      <stop offset="100%" stop-color="#4f46e5"/>
+    </linearGradient>
+    <linearGradient id="hero-pulse" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#06b6d4"/>
+      <stop offset="50%" stop-color="#22d3ee"/>
+      <stop offset="100%" stop-color="#6366f1"/>
+    </linearGradient>
+    <filter id="hero-shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#0891b2" flood-opacity="0.15"/>
+    </filter>
+    <filter id="hero-card-shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#1e293b" flood-opacity="0.12"/>
+    </filter>
+  </defs>
+
+  <!-- ambient blobs -->
+  <ellipse cx="120" cy="320" rx="110" ry="36" fill="url(#hero-bg1)"/>
+  <ellipse cx="440" cy="88" rx="90" ry="90" fill="url(#hero-bg2)"/>
+  <ellipse cx="460" cy="340" rx="70" ry="70" fill="#06b6d4" fill-opacity="0.07"/>
+
+  <!-- floating appointment card -->
+  <g filter="url(#hero-card-shadow)" transform="translate(48 52)">
+    <rect width="118" height="76" rx="14" fill="#ffffff"/>
+    <rect x="14" y="16" width="44" height="44" rx="12" fill="#ecfeff"/>
+    <path d="M28 34h16M36 26v16" stroke="#0891b2" stroke-width="3" stroke-linecap="round"/>
+    <rect x="66" y="18" width="38" height="8" rx="4" fill="#e2e8f0"/>
+    <rect x="66" y="34" width="28" height="6" rx="3" fill="#cbd5e1"/>
+    <rect x="14" y="66" width="90" height="6" rx="3" fill="#99f6e4"/>
+  </g>
+
+  <!-- floating vitals card -->
+  <g filter="url(#hero-card-shadow)" transform="translate(408 58)">
+    <rect width="108" height="72" rx="14" fill="#ffffff"/>
+    <circle cx="28" cy="28" r="14" fill="#eef2ff"/>
+    <path d="M22 30l4 4 8-10" stroke="#4f46e5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M54 42h44" stroke="#cbd5e1" stroke-width="4" stroke-linecap="round"/>
+    <path d="M54 28h30" stroke="#e2e8f0" stroke-width="4" stroke-linecap="round"/>
+    <path d="M54 56h20" stroke="#e2e8f0" stroke-width="4" stroke-linecap="round"/>
+  </g>
+
+  <!-- main device -->
+  <g filter="url(#hero-shadow)" transform="translate(168 78)">
+    <rect width="224" height="264" rx="28" fill="#0f172a"/>
+    <rect x="10" y="10" width="204" height="244" rx="22" fill="url(#hero-screen)"/>
+    <rect x="86" y="18" width="52" height="6" rx="3" fill="#cbd5e1"/>
+
+    <!-- app header -->
+    <rect x="28" y="40" width="168" height="36" rx="12" fill="#ecfeff"/>
+    <circle cx="48" cy="58" r="10" fill="url(#hero-accent)"/>
+    <path d="M44 58h8M48 54v8" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+    <rect x="66" y="50" width="72" height="8" rx="4" fill="#0891b2" fill-opacity="0.35"/>
+    <rect x="66" y="62" width="48" height="5" rx="2.5" fill="#cbd5e1"/>
+
+    <!-- pulse chart -->
+    <rect x="28" y="88" width="168" height="72" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+    <path d="M40 132h12l8-18 10 28 8-16 8 10 12-24 8 20h24" stroke="url(#hero-pulse)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="48" cy="102" r="5" fill="#06b6d4"/>
+    <rect x="62" y="100" width="40" height="5" rx="2.5" fill="#e2e8f0"/>
+
+    <!-- doctor row -->
+    <rect x="28" y="172" width="168" height="56" rx="14" fill="#eef2ff"/>
+    <circle cx="52" cy="200" r="16" fill="#fde68a"/>
+    <path d="M44 198c2-8 10-12 16-8" stroke="#92400e" stroke-width="2" stroke-linecap="round"/>
+    <rect x="38" y="206" width="28" height="22" rx="10" fill="#ffffff"/>
+    <rect x="76" y="188" width="68" height="8" rx="4" fill="#4f46e5" fill-opacity="0.35"/>
+    <rect x="76" y="202" width="48" height="6" rx="3" fill="#c7d2fe"/>
+    <rect x="76" y="214" width="56" height="6" rx="3" fill="#e0e7ff"/>
+
+    <!-- CTA -->
+    <rect x="28" y="238" width="168" height="14" rx="7" fill="url(#hero-accent)"/>
+  </g>
+
+  <!-- patient figure -->
+  <g transform="translate(72 228)">
+    <ellipse cx="44" cy="118" rx="38" ry="10" fill="#0891b2" fill-opacity="0.12"/>
+    <rect x="18" y="72" width="52" height="52" rx="18" fill="#06b6d4" fill-opacity="0.85"/>
+    <circle cx="44" cy="44" r="22" fill="#fcd34d"/>
+    <path d="M28 38c4-10 18-12 24-2" stroke="#92400e" stroke-width="2.5" stroke-linecap="round"/>
+    <rect x="24" y="58" width="40" height="18" rx="9" fill="#fef3c7"/>
+    <rect x="8" y="78" width="18" height="36" rx="9" fill="#06b6d4" fill-opacity="0.75"/>
+    <rect x="62" y="78" width="18" height="36" rx="9" fill="#06b6d4" fill-opacity="0.75"/>
+    <rect x="30" y="118" width="14" height="34" rx="7" fill="#0e7490"/>
+    <rect x="44" y="118" width="14" height="34" rx="7" fill="#0e7490"/>
+    <!-- phone in hand -->
+    <rect x="58" y="92" width="22" height="34" rx="5" fill="#0f172a"/>
+    <rect x="61" y="96" width="16" height="24" rx="3" fill="#ecfeff"/>
+  </g>
+
+  <!-- doctor figure -->
+  <g transform="translate(418 210)">
+    <ellipse cx="44" cy="132" rx="38" ry="10" fill="#4f46e5" fill-opacity="0.12"/>
+    <rect x="18" y="78" width="52" height="58" rx="18" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"/>
+    <circle cx="44" cy="48" r="22" fill="#fdba74"/>
+    <path d="M30 42c3-8 16-10 22-2" stroke="#9a3412" stroke-width="2.5" stroke-linecap="round"/>
+    <rect x="24" y="62" width="40" height="18" rx="9" fill="#ffffff"/>
+    <path d="M18 88c8-6 18-6 26 0" stroke="#4f46e5" stroke-width="3" stroke-linecap="round"/>
+    <rect x="8" y="84" width="18" height="38" rx="9" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"/>
+    <rect x="62" y="84" width="18" height="38" rx="9" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"/>
+    <rect x="30" y="132" width="14" height="34" rx="7" fill="#4338ca"/>
+    <rect x="44" y="132" width="14" height="34" rx="7" fill="#4338ca"/>
+    <!-- stethoscope -->
+    <path d="M36 72c-2 10 2 18 10 22" stroke="#64748b" stroke-width="2.5" stroke-linecap="round"/>
+    <circle cx="48" cy="96" r="6" fill="#0891b2"/>
+    <path d="M48 96v10" stroke="#64748b" stroke-width="2.5" stroke-linecap="round"/>
+  </g>
+
+  <!-- connection arc -->
+  <path d="M150 250c60-40 120-40 180 0" stroke="url(#hero-accent)" stroke-width="2.5" stroke-dasharray="6 8" stroke-linecap="round" fill="none" opacity="0.55"/>
+  <circle cx="280" cy="206" r="18" fill="#ffffff" stroke="url(#hero-accent)" stroke-width="2.5"/>
+  <path d="M272 206h16M280 198v16" stroke="url(#hero-accent)" stroke-width="2.5" stroke-linecap="round"/>
+</svg>

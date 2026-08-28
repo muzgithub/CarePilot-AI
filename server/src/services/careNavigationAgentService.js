@@ -1,7 +1,7 @@
 import { DISCLAIMER } from '../config/constants.js'
 import { Doctor } from '../models/Doctor.js'
 import { Appointment } from '../models/Appointment.js'
-import { isGeminiConfigured } from '../utils/gemini.js'
+import { isLlmConfigured } from '../utils/gemini.js'
 import { assignDoctor, suggestionsForInterview } from './assignmentService.js'
 import { findHealthInterview } from './healthInterviewService.js'
 import { analyzeLifestyle } from './lifestyleAnalysisService.js'
@@ -123,7 +123,8 @@ export async function runCareNavigationAgent(interviewId, actor, input = {}) {
       detail: {
         overall_score: lifestyle.overall_score,
         overall_band: lifestyle.overall_band,
-        engine: 'rules',
+        engine: lifestyle.source || 'rules',
+        source: lifestyle.source || 'rules',
       },
     })
   } catch (e) {
@@ -302,7 +303,7 @@ export async function runCareNavigationAgent(interviewId, actor, input = {}) {
       ? steps.find((s) => s.id === 'assign' && s.status === 'error')?.detail?.message ||
         'Doctor assignment failed'
       : null,
-    gemini_configured: isGeminiConfigured(),
+    llm_configured: isLlmConfigured(),
     disclaimer: DISCLAIMER,
   }
 }

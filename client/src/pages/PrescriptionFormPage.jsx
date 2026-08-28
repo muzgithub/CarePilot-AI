@@ -9,8 +9,10 @@ import {
   fetchPrescription,
   issuePrescription,
   updatePrescription,
+  uploadScannedPrescription,
 } from '../api/client'
 import { useAuth } from '../context/AuthContext'
+import { useLanguage } from '../context/LanguageContext'
 import {
   buildExplanationSpeech,
   buildPrescriptionSpeech,
@@ -33,9 +35,12 @@ export default function PrescriptionFormPage() {
   const { id } = useParams()
   const [params] = useSearchParams()
   const isNew = !id || id === 'new'
+  const fromVisit = params.get('from') === 'visit'
   const navigate = useNavigate()
   const { user } = useAuth()
+  const { t } = useLanguage()
   const isDoctor = user?.role === 'doctor'
+  const canScan = ['admin', 'navigator', 'doctor'].includes(user?.role)
 
   const [patients, setPatients] = useState([])
   const [doctors, setDoctors] = useState([])
@@ -52,6 +57,8 @@ export default function PrescriptionFormPage() {
   const [explaining, setExplaining] = useState(false)
   const [speaking, setSpeaking] = useState(false)
   const [speechMessage, setSpeechMessage] = useState('')
+  const [scanFile, setScanFile] = useState(null)
+  const [scanBusy, setScanBusy] = useState(false)
   const speechOk = isSpeechSupported()
 
   useEffect(() => {
@@ -249,11 +256,41 @@ export default function PrescriptionFormPage() {
     setSpeaking(false)
   }
 
-  if (loading) {
-    return <main className="mx-auto max-w-3xl px-6 py-10 text-slate-400">Loading...</main>
+  async function handleScanUpload(e) {
+    e.preventDefault()
+    if (!patientId || !scanFile) {
+      setMessage('Select patient and a prescription scan/photo/PDF/document')
+      return
+    }
+    setScanBusy(true)
+    setMessage('')
+    try {
+      const res = await uploadScannedPrescription({
+        patientId: String(patientId),
+        doctorId: doctorId || undefined,
+        file: scanFile,
+      })
+      const rx = res?.data?.prescription
+      const unavailable = rx?.unavailable_items?.length || 0
+      setMessage(
+        `Extracted ${rx?.prescription_number} (${rx?.extraction_source}). ${rx?.items?.length || 0} in pharmacy${unavailable ? ` · ${unavailable} unavailable` : ''}. Opening draft...`,
+      )
+      if (rx?.id) navigate(`/app/prescriptions/${rx.id}`)
+    } catch (err) {
+      setMessage(err?.response?.data?.message || err.message || 'Scan upload failed')
+    } finally {
+      setScanBusy(false)
+    }
   }
 
-  const readOnly = meta?.status === 'cancelled' || meta?.status === 'issued'
+  if (loading) {
+    return <main className="mx-auto max-w-3xl px-6 py-10 text-slate-400">{t('loading')}</main>
+  }
+
+  const readOnly =
+    meta?.status === 'cancelled' ||
+    meta?.status === 'issued' ||
+    user?.role === 'patient'
   const explanation = meta?.explanation
 
   return (
@@ -267,11 +304,161 @@ export default function PrescriptionFormPage() {
         </Link>
       </div>
 
+      {fromVisit && isNew && (
+        <div className="rounded-xl border border-teal-600/40 bg-teal-950/30 px-4 py-3 text-sm text-teal-100">
+          <p className="font-semibold text-teal-300">Guided path · Complete visit → Issue Rx</p>
+          <p className="mt-1 text-teal-100/80">
+            Step 2 of 2: add medicines from stock, save, then press <strong>Issue</strong> so Pharmacy
+            can give medicines.
+          </p>
+          <p className="mt-1 text-xs text-teal-200/60">Patient is pre-selected from the completed visit.</p>
+        </div>
+      )}
+
+      {isNew && canScan && (
+        <form
+          onSubmit={handleScanUpload}
+          className="space-y-3 rounded-2xl border border-teal-900/40 bg-teal-950/20 p-5"
+        >
+          <h2 className="text-sm font-semibold text-teal-200">{t('uploadScanRx')}</h2>
+          <p className="text-xs text-slate-400">
+            OCR chain: Gemini vision → Groq vision → local Tesseract. Supports images
+            (JPG/PNG/WebP/GIF/BMP/TIFF), PDF, and documents (TXT/DOC/DOCX).
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block text-sm">
+              Patient
+              <select
+                required
+                value={patientId}
+                onChange={(e) => setPatientId(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2"
+              >
+                <option value="">Select...</option>
+                {patients.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.patient_code} - {p.full_name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {!isDoctor && (
+              <label className="block text-sm">
+                Doctor
+                <select
+                  value={doctorId}
+                  onChange={(e) => setDoctorId(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2"
+                >
+                  <option value="">Use assignment</option>
+                  {doctors.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.doctor_code} - {d.full_name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
+          <label className="block text-sm">
+            Prescription file
+            <input
+              type="file"
+              required
+              accept=".pdf,.jpg,.jpeg,.png,.webp,.gif,.bmp,.tif,.tiff,.txt,.md,.doc,.docx,.rtf,.odt,image/*,application/pdf"
+              onChange={(e) => setScanFile(e.target.files?.[0] || null)}
+              className="mt-1 block w-full text-sm text-slate-400"
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={scanBusy}
+            className="rounded-lg bg-teal-500 px-4 py-2 text-sm font-medium text-slate-950 hover:bg-teal-400 disabled:opacity-60"
+          >
+            {scanBusy ? t('loading') : t('uploadScanRx')}
+          </button>
+          <p className="text-xs text-slate-500">Or fill the structured form below.</p>
+        </form>
+      )}
+
+      {message && <p className="text-sm text-teal-300">{message}</p>}
+
       {meta && (
         <p className="text-sm text-slate-400">
           Status: <span className="text-teal-300">{meta.status}</span> · {meta.patient_name} ·{' '}
           {meta.doctor_name}
+          {meta.extraction_source && meta.extraction_source !== 'none' ? (
+            <> · OCR: {meta.extraction_source}</>
+          ) : null}
         </p>
+      )}
+
+      {meta?.source === 'scan' &&
+        (!meta.extraction_source || meta.extraction_source === 'none') && (
+          <div className="rounded-xl border border-amber-600/50 bg-amber-950/30 px-4 py-3 text-sm text-amber-100">
+            <p className="font-semibold text-amber-300">OCR could not read this scan</p>
+            <p className="mt-1 text-amber-100/90">
+              Gemini and Groq vision could not read this scan. Local Tesseract also failed — add
+              medicines manually below, or re-upload a sharper, well-lit photo (JPG/PNG).
+            </p>
+          </div>
+        )}
+
+      {meta?.source === 'scan' && meta.extraction_source === 'groq' && (
+        <div className="rounded-xl border border-emerald-600/40 bg-emerald-950/30 px-4 py-3 text-sm text-emerald-100">
+          <p className="font-semibold text-emerald-300">Groq vision OCR used</p>
+          <p className="mt-1 text-emerald-100/80">
+            Gemini was unavailable — Groq read the scan. Review medicine lines below before issuing.
+          </p>
+        </div>
+      )}
+
+      {meta?.source === 'scan' && meta.extraction_source === 'gemini' && (
+        <div className="rounded-xl border border-violet-600/40 bg-violet-950/30 px-4 py-3 text-sm text-violet-100">
+          <p className="font-semibold text-violet-300">Gemini vision OCR used</p>
+          <p className="mt-1 text-violet-100/80">Review extracted medicines below before issuing.</p>
+        </div>
+      )}
+
+      {meta?.source === 'scan' && meta.extraction_source === 'local' && (
+        <div className="rounded-xl border border-teal-600/40 bg-teal-950/30 px-4 py-3 text-sm text-teal-100">
+          <p className="font-semibold text-teal-300">Local OCR used (Tesseract)</p>
+          <p className="mt-1 text-teal-100/80">
+            Extracted via on-device OCR — review medicine lines below before issuing.
+          </p>
+        </div>
+      )}
+
+      {meta?.extracted_text && meta.source === 'scan' && (
+        <details className="rounded-xl border border-slate-800 bg-slate-950/50 p-3 text-sm">
+          <summary className="cursor-pointer text-slate-400">View raw OCR text</summary>
+          <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap text-xs text-slate-500">
+            {meta.extracted_text}
+          </pre>
+        </details>
+      )}
+
+      {(meta?.unavailable_items || []).length > 0 && (
+        <section className="rounded-2xl border border-amber-700/40 bg-amber-950/20 p-4 space-y-2">
+          <h2 className="text-sm font-semibold text-amber-300">
+            Unavailable medicines ({meta.unavailable_items.length})
+          </h2>
+          <p className="text-xs text-amber-100/80">
+            These were read from the scan but are not in pharmacy inventory. Request stock or choose
+            alternatives before issuing.
+          </p>
+          <ul className="space-y-2 text-sm">
+            {meta.unavailable_items.map((item, i) => (
+              <li key={i} className="rounded-lg border border-amber-800/40 bg-amber-950/30 px-3 py-2">
+                <span className="font-medium text-amber-100">{item.medicine_name}</span>
+                <span className="text-xs text-amber-200/70">
+                  {' '}
+                  · {item.dosage} · {item.frequency} · {item.reason}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {!isNew && (
@@ -294,7 +481,7 @@ export default function PrescriptionFormPage() {
               onClick={() => handleSpeak('prescription')}
               className="rounded-lg bg-teal-500 px-4 py-2.5 text-sm font-medium text-slate-950 hover:bg-teal-400 disabled:opacity-60"
             >
-              {speaking ? 'Speaking…' : 'Play prescription'}
+              {speaking ? 'Speaking...' : 'Play prescription'}
             </button>
             <button
               type="button"
@@ -331,7 +518,7 @@ export default function PrescriptionFormPage() {
               <option value="">Select patient...</option>
               {patients.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.patient_code} — {p.full_name}
+                  {p.patient_code} - {p.full_name}
                 </option>
               ))}
             </select>
@@ -351,7 +538,7 @@ export default function PrescriptionFormPage() {
                 <option value="">Select doctor...</option>
                 {doctors.map((d) => (
                   <option key={d.id} value={d.id}>
-                    {d.doctor_code} — {d.full_name}
+                    {d.doctor_code} - {d.full_name}
                   </option>
                 ))}
               </select>
@@ -511,7 +698,7 @@ export default function PrescriptionFormPage() {
             <div>
               <h2 className="text-lg font-medium text-slate-100">AI prescription explanation</h2>
               <p className="mt-1 text-sm text-slate-400">
-                Purpose, dosage guidance, and precautions — not a diagnosis.
+                Purpose, dosage guidance, and precautions - not a diagnosis.
               </p>
             </div>
             <button
@@ -571,20 +758,6 @@ export default function PrescriptionFormPage() {
           )}
         </section>
       )}
-
-      <style>{`
-        .field {
-          margin-top: 0.25rem;
-          width: 100%;
-          border-radius: 0.5rem;
-          border: 1px solid rgb(51 65 85);
-          background: rgb(2 6 23);
-          padding: 0.5rem 0.75rem;
-          outline: none;
-        }
-        .field:focus { border-color: rgb(20 184 166); }
-        .field:disabled { opacity: 0.6; }
-      `}</style>
     </main>
   )
 }

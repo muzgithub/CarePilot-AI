@@ -8,7 +8,7 @@ export default function ProtectedRoute({ roles, children }) {
   if (loading) {
     return (
       <main className="cp-shell grid min-h-screen place-items-center" style={{ color: 'var(--cp-muted)' }}>
-        Checking session…
+        Checking session...
       </main>
     )
   }

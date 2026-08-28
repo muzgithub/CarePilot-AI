@@ -1,4 +1,5 @@
 import { LifestyleAnalysis } from '../models/LifestyleAnalysis.js'
+import { generateJson, generateJsonWithMeta, isLlmConfigured } from '../utils/gemini.js'
 import { DISCLAIMER, findHealthInterview } from './healthInterviewService.js'
 
 function httpError(message, status) {
@@ -154,6 +155,62 @@ function buildRecommendations(factors) {
   return recs
 }
 
+async function viaLlmNarrative(interview, factors, overall) {
+  if (!isLlmConfigured()) return null
+  const factorLines = factors
+    .map((f) => `- ${f.label}: score ${f.score}/100 (${f.band}); ${f.note}`)
+    .join('\n')
+  const prompt = `You are a care-coordination assistant for a clinic app (NOT a doctor).
+Rewrite lifestyle guidance in clear, supportive language. Do NOT diagnose disease.
+Return ONLY JSON:
+{
+  "summary_text": "2-4 sentences",
+  "insights": [{"factor":"diet|exercise|sleep|water|smoking|alcohol|stress|context","text":"..."}],
+  "recommendations": ["actionable tip", "..."]
+}
+
+Patient lifestyle intake:
+- Diet: ${interview.diet}
+- Exercise: ${interview.exercise}
+- Sleep hours: ${interview.sleep_hours}
+- Water liters: ${interview.water_intake_liters}
+- Smoking: ${interview.smoking}
+- Alcohol: ${interview.alcohol}
+- Stress: ${interview.stress_level}
+- Symptoms context (for coordination only): ${interview.symptoms}
+- Duration: ${interview.symptom_duration}
+
+Scored factors (keep scores as context; do not invent new scores):
+Overall ${overall.score}/100 (${overall.band}). Focus: ${(overall.focus_areas.length ? overall.focus_areas : ['none']).join(', ')}.
+${factorLines}
+
+Always include this disclaimer once in recommendations or summary: ${DISCLAIMER}`
+
+  const meta = await generateJsonWithMeta(prompt)
+  const json = meta.data
+  if (!json || typeof json !== 'object') return null
+
+  const summary_text = String(json.summary_text || '').trim()
+  const insights = Array.isArray(json.insights)
+    ? json.insights
+        .map((i) => ({
+          factor: String(i?.factor || 'context').trim() || 'context',
+          text: String(i?.text || '').trim(),
+        }))
+        .filter((i) => i.text)
+    : []
+  const recommendations = Array.isArray(json.recommendations)
+    ? json.recommendations.map((r) => String(r || '').trim()).filter(Boolean)
+    : []
+
+  if (!summary_text || !insights.length || !recommendations.length) return null
+  if (!recommendations.some((r) => /not a medical diagnosis/i.test(r))) {
+    recommendations.push(DISCLAIMER)
+  }
+
+  return { summary_text, insights, recommendations, source: meta.provider || 'gemini' }
+}
+
 export async function analyzeLifestyle(interviewId, actor) {
   const interview = await findHealthInterview(interviewId, actor)
   if (!interview) throw httpError('Health interview not found', 404)
@@ -168,9 +225,15 @@ export async function analyzeLifestyle(interviewId, actor) {
     scoreStress(interview.stress_level),
   ]
   const overall = overallFromFactors(factors)
-  const insights = buildInsights(factors, interview)
-  const recommendations = buildRecommendations(factors)
-  const summary_text = `Lifestyle coordination summary for interview #${interview.id}: overall score ${overall.score}/100 (${overall.band}). Focus areas: ${(overall.focus_areas.length ? overall.focus_areas : ['none']).join(', ')}. ${DISCLAIMER}`
+  const rulesInsights = buildInsights(factors, interview)
+  const rulesRecs = buildRecommendations(factors)
+  const rulesSummary = `Lifestyle coordination summary for interview #${interview.id}: overall score ${overall.score}/100 (${overall.band}). Focus areas: ${(overall.focus_areas.length ? overall.focus_areas : ['none']).join(', ')}. ${DISCLAIMER}`
+
+  const gemini = await viaLlmNarrative(interview, factors, overall)
+  const insights = gemini?.insights || rulesInsights
+  const recommendations = gemini?.recommendations || rulesRecs
+  const summary_text = gemini?.summary_text || rulesSummary
+  const source = gemini?.source || 'rules'
 
   await LifestyleAnalysis.deleteMany({ health_interview_id: interviewId })
   const row = await LifestyleAnalysis.create({
@@ -183,6 +246,7 @@ export async function analyzeLifestyle(interviewId, actor) {
     insights,
     recommendations,
     summary_text,
+    source,
   })
 
   return row.toPublicJSON(DISCLAIMER)

@@ -8,8 +8,15 @@ import {
   issuePrescription,
   listPrescriptions,
   updatePrescription,
+  uploadScannedPrescription,
 } from '../services/prescriptionService.js'
 import { error, success } from '../utils/response.js'
+import multer from 'multer'
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 8 * 1024 * 1024 },
+})
 
 const router = Router()
 
@@ -20,6 +27,17 @@ router.get('/', async (req, res, next) => {
     const data = await listPrescriptions(req.user, req.query)
     return success(res, data)
   } catch (err) {
+    if (err.status) return error(res, err.message, err.status, err.errors)
+    return next(err)
+  }
+})
+
+router.post('/upload-scan', requireRoles('admin', 'navigator', 'doctor'), upload.single('file'), async (req, res, next) => {
+  try {
+    const prescription = await uploadScannedPrescription(req.user, req.body || {}, req.file)
+    return success(res, { prescription }, 'Scanned prescription uploaded and extracted', 201)
+  } catch (err) {
+    if (err.status === 422) return error(res, err.message, 422, err.errors)
     if (err.status) return error(res, err.message, err.status, err.errors)
     return next(err)
   }

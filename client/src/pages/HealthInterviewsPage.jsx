@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { fetchHealthInterviews } from '../api/client'
 import { useAuth } from '../context/AuthContext'
 
@@ -7,7 +7,7 @@ const DISCLAIMER =
   'This recommendation is not a medical diagnosis. Please consult a licensed healthcare professional.'
 
 function formatWhen(value) {
-  if (!value) return '—'
+  if (!value) return '-'
   try {
     return new Intl.DateTimeFormat('en-IN', {
       dateStyle: 'medium',
@@ -18,18 +18,73 @@ function formatWhen(value) {
   }
 }
 
+function BookingAction({ item, canBook, className, fullWidth = false }) {
+  const booked = Boolean(item.doctor_booked || item.booking)
+  const doctorName = item.booking?.doctor_name || item.assignment?.doctor_name
+  if (booked) {
+    return (
+      <span
+        className={`cp-teal-surface inline-flex items-center justify-center rounded-lg px-3 py-1.5 text-xs font-semibold ${
+          fullWidth ? 'w-full py-2.5 text-sm' : ''
+        } ${className || ''}`}
+        title={
+          item.booking?.appointment_number
+            ? `${item.booking.appointment_number}${
+                item.booking.scheduled_at ? ` · ${item.booking.scheduled_at}` : ''
+              }`
+            : undefined
+        }
+      >
+        Doctor booked{doctorName ? ` · ${doctorName}` : ''}
+      </span>
+    )
+  }
+  if (!canBook) {
+    return (
+      <span
+        className={`inline-flex items-center justify-center rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-400 ${
+          fullWidth ? 'w-full py-2.5 text-sm' : ''
+        } ${className || ''}`}
+      >
+        Not booked yet
+      </span>
+    )
+  }
+  return (
+    <Link
+      to={`/app/health-interviews/${item.id}/suggest-book`}
+      className={`inline-flex items-center justify-center rounded-lg bg-teal-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-teal-400 ${
+        fullWidth ? 'w-full py-2.5 text-sm' : ''
+      } ${className || ''}`}
+    >
+      {fullWidth ? 'Suggested doctors & book' : 'Suggest & book'}
+    </Link>
+  )
+}
+
 export default function HealthInterviewsPage() {
   const { user } = useAuth()
+  const [searchParams] = useSearchParams()
+  const patientFilter = searchParams.get('patient_id') || ''
   const canCreate = ['patient', 'admin', 'navigator', 'doctor'].includes(user?.role)
+  const canBook = canCreate
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [page, setPage] = useState(1)
 
   useEffect(() => {
+    setPage(1)
+  }, [patientFilter])
+
+  useEffect(() => {
     let active = true
     setLoading(true)
-    fetchHealthInterviews({ page, perPage: 8 })
+    fetchHealthInterviews({
+      page,
+      perPage: 8,
+      ...(patientFilter ? { patientId: patientFilter } : {}),
+    })
       .then((res) => {
         if (active) setData(res?.data ?? null)
       })
@@ -45,15 +100,19 @@ export default function HealthInterviewsPage() {
     return () => {
       active = false
     }
-  }, [page])
+  }, [page, patientFilter])
 
   const items = data?.items || []
   const pagination = data?.pagination
   const title = user?.role === 'patient' ? 'My symptoms' : 'Symptom forms'
   const subtitle =
     user?.role === 'patient'
-      ? 'Describe how you feel — we guide you to the right care'
-      : 'Review patient intake forms. Open View detail for the full submission.'
+      ? 'Describe how you feel - we guide you to the right care'
+      : user?.role === 'doctor'
+        ? patientFilter
+          ? 'Symptom forms for the selected patient (assigned / your visits only).'
+          : 'Review symptom forms for your assigned patients and visits.'
+        : 'Review patient intake forms. Open View detail for the full submission.'
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 space-y-6">
@@ -61,6 +120,14 @@ export default function HealthInterviewsPage() {
         <div>
           <h1 className="text-2xl font-semibold">{title}</h1>
           <p className="mt-1 text-sm text-slate-400">{subtitle}</p>
+          {patientFilter && (
+            <Link
+              to="/app/health-interviews"
+              className="mt-2 inline-block text-sm text-teal-400 hover:underline"
+            >
+              Clear patient filter
+            </Link>
+          )}
         </div>
         {canCreate && (
           <Link
@@ -111,7 +178,7 @@ export default function HealthInterviewsPage() {
               items.map((item) => (
                 <tr key={item.id} className="border-t border-slate-800/80">
                   <td className="px-4 py-3">
-                    <p className="font-medium text-slate-100">{item.patient_name || '—'}</p>
+                    <p className="font-medium text-slate-100">{item.patient_name || '-'}</p>
                     <p className="font-mono text-xs text-teal-300">{item.patient_code}</p>
                   </td>
                   <td className="px-4 py-3 max-w-xs">
@@ -119,18 +186,31 @@ export default function HealthInterviewsPage() {
                   </td>
                   <td className="px-4 py-3 text-slate-400">{item.symptom_duration}</td>
                   <td className="px-4 py-3">
-                    <span className="rounded bg-teal-500/15 px-2 py-0.5 text-xs capitalize text-teal-300">
+                    <span className="cp-teal-chip capitalize">
                       {item.status}
                     </span>
+                    {item.doctor_booked || item.booking ? (
+                      <p className="mt-1 text-[11px] font-medium text-teal-300">
+                        Doctor booked
+                        {item.booking?.doctor_name ? ` · ${item.booking.doctor_name}` : ''}
+                      </p>
+                    ) : item.assignment?.doctor_name ? (
+                      <p className="mt-1 text-[11px] font-medium text-slate-400">
+                        Doctor assigned · {item.assignment.doctor_name}
+                      </p>
+                    ) : null}
                   </td>
                   <td className="px-4 py-3 text-xs text-slate-500">{formatWhen(item.created_at)}</td>
                   <td className="px-4 py-3 text-right">
-                    <Link
-                      to={`/app/health-interviews/${item.id}`}
-                      className="inline-flex rounded-lg border border-teal-500/40 bg-teal-500/10 px-3 py-1.5 text-xs font-medium text-teal-200 hover:bg-teal-500/20"
-                    >
-                      View detail
-                    </Link>
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      <BookingAction item={item} canBook={canBook} />
+                      <Link
+                        to={`/app/health-interviews/${item.id}`}
+                        className="inline-flex rounded-lg border border-slate-600 px-3 py-1.5 text-xs font-medium text-slate-300 hover:border-teal-500/40 hover:text-teal-200"
+                      >
+                        View detail
+                      </Link>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -154,23 +234,34 @@ export default function HealthInterviewsPage() {
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="font-medium text-slate-100">{item.patient_name || '—'}</p>
+                  <p className="font-medium text-slate-100">{item.patient_name || '-'}</p>
                   <p className="font-mono text-xs text-teal-300">{item.patient_code}</p>
                 </div>
-                <span className="rounded bg-teal-500/15 px-2 py-0.5 text-xs capitalize text-teal-300">
-                  {item.status}
-                </span>
+                <div className="text-right">
+                  <span className="cp-teal-chip capitalize">
+                    {item.status}
+                  </span>
+                  {(item.doctor_booked || item.booking) && (
+                    <p className="mt-1 text-[11px] font-medium text-teal-300">Doctor booked</p>
+                  )}
+                  {!item.doctor_booked && !item.booking && item.assignment?.doctor_name && (
+                    <p className="mt-1 text-[11px] font-medium text-slate-400">Doctor assigned</p>
+                  )}
+                </div>
               </div>
               <p className="text-sm text-slate-300 line-clamp-3">{item.symptoms}</p>
               <p className="text-xs text-slate-500">
                 Duration: {item.symptom_duration} · {formatWhen(item.created_at)}
               </p>
-              <Link
-                to={`/app/health-interviews/${item.id}`}
-                className="inline-flex w-full items-center justify-center rounded-lg bg-teal-500 px-3 py-2.5 text-sm font-medium text-slate-950 hover:bg-teal-400"
-              >
-                View detail
-              </Link>
+              <div className="flex flex-col gap-2">
+                <BookingAction item={item} canBook={canBook} fullWidth />
+                <Link
+                  to={`/app/health-interviews/${item.id}`}
+                  className="inline-flex w-full items-center justify-center rounded-lg border border-slate-600 px-3 py-2 text-sm font-medium text-slate-300 hover:border-teal-500/40"
+                >
+                  View detail
+                </Link>
+              </div>
             </article>
           ))}
       </section>

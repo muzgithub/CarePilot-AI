@@ -15,8 +15,26 @@ api.interceptors.request.use((config) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
+  if (config.data instanceof FormData) {
+    delete config.headers['Content-Type']
+  }
   return config
 })
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const status = error?.response?.status
+    if (!error.response) {
+      error.message =
+        'Cannot reach the CarePilot server. Start the API with: cd server && npm run dev'
+    } else if (status === 502 || status === 503) {
+      error.message =
+        'CarePilot API is unavailable (502). The backend server may have stopped - restart it with: cd server && npm run dev'
+    }
+    return Promise.reject(error)
+  },
+)
 
 export function getStoredToken() {
   return localStorage.getItem(TOKEN_KEY)
@@ -62,6 +80,16 @@ export async function forgotPasswordRequest(email) {
 
 export async function resetPasswordRequest(token, password) {
   const { data } = await api.post('/api/auth/reset-password', { token, password })
+  return data
+}
+
+export async function verifyEmailRequest(token) {
+  const { data } = await api.post('/api/auth/verify-email', { token })
+  return data
+}
+
+export async function resendVerificationRequest(email) {
+  const { data } = await api.post('/api/auth/resend-verification', { email })
   return data
 }
 
@@ -142,8 +170,24 @@ export async function fetchHealthInterview(id) {
   return data
 }
 
-export async function createHealthInterview(payload) {
+export async function createHealthInterview(payload, { files = [], docTypes = [] } = {}) {
+  if (files?.length) {
+    const fd = new FormData()
+    fd.append('payload', JSON.stringify(payload))
+    files.forEach((file) => fd.append('attachments', file))
+    docTypes.forEach((type) => fd.append('doc_types', type))
+    const { data } = await api.post('/api/health-interviews', fd)
+    return data
+  }
   const { data } = await api.post('/api/health-interviews', payload)
+  return data
+}
+
+export async function ocrPrefillInterview({ file, docType = 'general' }) {
+  const fd = new FormData()
+  fd.append('file', file)
+  fd.append('doc_type', docType)
+  const { data } = await api.post('/api/health-interviews/ocr-prefill', fd)
   return data
 }
 
@@ -161,6 +205,21 @@ export async function recommendSpecialist(interviewId) {
   const { data } = await api.post(
     `/api/health-interviews/${interviewId}/specialist-recommendation`,
   )
+  return data
+}
+
+export async function fetchInterviewDoctorSuggestions(interviewId, params = {}) {
+  const { data } = await api.get(`/api/health-interviews/${interviewId}/suggest-doctors`, {
+    params: {
+      ...(params.days ? { days: params.days } : {}),
+      ...(params.limit ? { limit: params.limit } : {}),
+    },
+  })
+  return data
+}
+
+export async function bookInterviewSuggestion(interviewId, payload) {
+  const { data } = await api.post(`/api/health-interviews/${interviewId}/book-suggestion`, payload)
   return data
 }
 
@@ -201,6 +260,13 @@ export async function fetchMyAssignment() {
   return data
 }
 
+export async function fetchActiveAssignment(patientId) {
+  const { data } = await api.get('/api/assignments/active', {
+    params: { patient_id: String(patientId) },
+  })
+  return data
+}
+
 export async function fetchAppointmentSlots(doctorId, date) {
   const { data } = await api.get('/api/appointments/slots', {
     params: { doctor_id: doctorId, date },
@@ -229,6 +295,11 @@ export async function bookAppointment(payload) {
 
 export async function cancelAppointment(id) {
   const { data } = await api.post(`/api/appointments/${id}/cancel`)
+  return data
+}
+
+export async function rescheduleAppointment(id, payload) {
+  const { data } = await api.post(`/api/appointments/${id}/reschedule`, payload)
   return data
 }
 
@@ -447,8 +518,33 @@ export async function fetchPayableItems() {
   return data
 }
 
+export async function fetchPaymentGatewayConfig() {
+  const { data } = await api.get('/api/payments/gateway/config')
+  return data
+}
+
+export async function createPaymentGatewayOrder(payload) {
+  const { data } = await api.post('/api/payments/gateway/order', payload)
+  return data
+}
+
+export async function verifyPaymentGateway(payload) {
+  const { data } = await api.post('/api/payments/gateway/verify', payload)
+  return data
+}
+
+export async function collectManualPayment(payload) {
+  const { data } = await api.post('/api/payments/manual-collect', payload)
+  return data
+}
+
 export async function simulatePayment(payload) {
   const { data } = await api.post('/api/payments/simulate', payload)
+  return data
+}
+
+export async function simulateBatchPayment(payload) {
+  const { data } = await api.post('/api/payments/simulate-batch', payload)
   return data
 }
 
@@ -470,8 +566,23 @@ export async function fetchNotifications(params = {}) {
   return data
 }
 
+export async function fetchNotificationUnreadCount() {
+  const { data } = await api.get('/api/notifications/unread-count')
+  return data
+}
+
 export async function sendNotification(payload) {
   const { data } = await api.post('/api/notifications/send', payload)
+  return data
+}
+
+export async function sendCareReminder(payload) {
+  const { data } = await api.post('/api/notifications/remind', payload)
+  return data
+}
+
+export async function sendPaymentReminder(paymentId) {
+  const { data } = await api.post(`/api/payments/${paymentId}/remind`)
   return data
 }
 
@@ -553,6 +664,39 @@ export async function uploadReport({ patientId, title, file }) {
   return data
 }
 
+export async function uploadScannedPrescription({ patientId, doctorId, file }) {
+  const form = new FormData()
+  form.append('patient_id', String(patientId))
+  if (doctorId) form.append('doctor_id', String(doctorId))
+  form.append('file', file)
+  const { data } = await api.post('/api/prescriptions/upload-scan', form)
+  return data
+}
+
+export async function fetchCareReport(patientId) {
+  const { data } = await api.get('/api/journey/care-report', {
+    params: patientId ? { patient_id: patientId } : {},
+  })
+  return data
+}
+
+export async function fetchSuggestableDoctors(patientId) {
+  const { data } = await api.get('/api/referrals/suggestable-doctors', {
+    params: { patient_id: patientId },
+  })
+  return data
+}
+
+export async function suggestAndBookDoctor(payload) {
+  const { data } = await api.post('/api/referrals', payload)
+  return data
+}
+
+export async function fetchPatientReferrals(patientId) {
+  const { data } = await api.get(`/api/referrals/patient/${patientId}`)
+  return data
+}
+
 export async function resummarizeReport(id) {
   const { data } = await api.post(`/api/reports/${id}/summarize`)
   return data
@@ -577,8 +721,98 @@ export async function fetchJourneyTimeline(patientId) {
   return data
 }
 
+export async function fetchCareProgress(patientId) {
+  const { data } = await api.get('/api/journey/progress', {
+    params: patientId ? { patient_id: patientId } : {},
+  })
+  return data
+}
+
+export async function fetchNextStep(patientId, pathname) {
+  const { data } = await api.get('/api/journey/next-step', {
+    params: {
+      ...(patientId ? { patient_id: patientId } : {}),
+      ...(pathname ? { pathname } : {}),
+    },
+  })
+  return data
+}
+
+export async function fetchAdminTodayBoard() {
+  const { data } = await api.get('/api/dashboard/today')
+  return data
+}
+
 export async function fetchIntegrationStatus() {
   const { data } = await api.get('/api/integration/status')
+  return data
+}
+
+export async function fetchAiSmokeTest() {
+  const { data } = await api.get('/api/integration/ai-smoke')
+  return data
+}
+
+export async function fetchAssistantHints(pathname) {
+  const { data } = await api.get('/api/assistant/hints', {
+    params: pathname ? { pathname } : {},
+  })
+  return data
+}
+
+export async function sendAssistantChat(message, history = []) {
+  const { data } = await api.post('/api/assistant/chat', {
+    message,
+    history: history.map((h) => ({
+      role: h.role,
+      content: h.content,
+    })),
+  })
+  return data
+}
+
+export async function fetchPublicSiteContent(lang = 'en') {
+  const { data } = await api.get('/api/public/site-content', { params: { lang } })
+  return data
+}
+
+export async function fetchPublicDoctors() {
+  const { data } = await api.get('/api/public/doctors')
+  return data
+}
+
+export async function submitContactEnquiry(payload) {
+  const { data } = await api.post('/api/public/contact-enquiries', payload)
+  return data
+}
+
+export async function submitGuestBooking(payload) {
+  const { data } = await api.post('/api/public/guest-bookings', payload)
+  return data
+}
+
+export async function fetchContactEnquiries(params = {}) {
+  const { data } = await api.get('/api/public/contact-enquiries', { params })
+  return data
+}
+
+export async function updateContactEnquiry(id, payload) {
+  const { data } = await api.patch(`/api/public/contact-enquiries/${id}`, payload)
+  return data
+}
+
+export async function fetchGuestBookings(params = {}) {
+  const { data } = await api.get('/api/public/guest-bookings', { params })
+  return data
+}
+
+export async function updateGuestBooking(id, payload) {
+  const { data } = await api.patch(`/api/public/guest-bookings/${id}`, payload)
+  return data
+}
+
+export async function updateSiteContent(lang, content) {
+  const { data } = await api.put(`/api/public/site-content/${lang}`, { content })
   return data
 }
 

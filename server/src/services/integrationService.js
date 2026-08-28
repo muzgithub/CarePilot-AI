@@ -1,6 +1,46 @@
 import mongoose from 'mongoose'
 import { DISCLAIMER } from '../config/constants.js'
 import { env } from '../config/env.js'
+import {
+  generateJsonWithMeta,
+  generateText,
+  isGeminiConfigured,
+  isGroqConfigured,
+  isLlmConfigured,
+} from '../utils/gemini.js'
+
+export async function aiSmokeTest() {
+  const configured = {
+    gemini: isGeminiConfigured(),
+    groq: isGroqConfigured(),
+    any: isLlmConfigured(),
+  }
+
+  if (!configured.any) {
+    return {
+      configured,
+      ok: false,
+      message: 'No LLM API key set. Add GEMINI_API_KEY and/or GROQ_API_KEY to server/.env',
+      source: 'rules',
+    }
+  }
+
+  const text = await generateText('Reply with exactly: LLM_OK')
+  const json = await generateJsonWithMeta(
+    'Return JSON: {"department":"General Medicine","priority":"soon","reason":"smoke test ok"}',
+  )
+
+  return {
+    configured,
+    ok: Boolean(text && json.data),
+    text_sample: text ? text.slice(0, 120) : null,
+    json_sample: json.data || null,
+    source: json.provider || (text ? 'gemini' : null),
+    model: json.model || null,
+    error: json.error || (text ? null : 'text_failed'),
+    message: text && json.data ? 'LLM smoke test passed' : 'LLM smoke test failed — using rules fallback',
+  }
+}
 
 function check(key, label, ok, detail) {
   return { key, label, ok: Boolean(ok), detail }
@@ -87,9 +127,15 @@ export async function integrationStatus(actor) {
   checks.push(
     check(
       '23_gemini',
-      'Gemini optional',
+      'LLM providers (Gemini / Groq)',
       true,
-      env.geminiApiKey ? 'GEMINI_API_KEY configured' : 'rules fallback (no GEMINI_API_KEY)',
+      [
+        env.geminiApiKey ? 'Gemini configured' : 'Gemini not set',
+        env.groqApiKey ? 'Groq configured' : 'Groq not set',
+        !env.geminiApiKey && !env.groqApiKey ? 'rules fallback only' : '',
+      ]
+        .filter(Boolean)
+        .join(' · '),
     ),
   )
 

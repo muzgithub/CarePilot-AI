@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   Bar,
   BarChart,
@@ -14,6 +15,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
+import PageNextStep from '../components/PageNextStep'
 import { fetchAnalytics } from '../api/client'
 
 const PIE_COLORS = ['#14b8a6', '#38bdf8', '#f59e0b', '#a78bfa', '#f472b6', '#94a3b8']
@@ -36,6 +38,61 @@ function formatCurrency(value) {
 function formatKpi(stat) {
   if (stat.format === 'currency') return formatCurrency(stat.value)
   return String(stat.value ?? 0)
+}
+
+function buildSuggestedActions(data) {
+  if (!data) return []
+  const kpis = data.kpis || []
+  const val = (key) => Number(kpis.find((k) => k.key === key)?.value || 0)
+  const actions = []
+
+  if (val('open_reminders') > 0) {
+    actions.push({
+      title: 'Follow-up reminders',
+      hint: `${val('open_reminders')} open — medicine & revisit alerts`,
+      to: '/app/follow-ups',
+      icon: '⏰',
+    })
+  }
+
+  const rxIssued = (data.charts?.prescriptions_by_status || []).find(
+    (row) => String(row.label || row.status).toLowerCase() === 'issued',
+  )
+  if (Number(rxIssued?.count || rxIssued?.value || 0) > 0) {
+    actions.push({
+      title: 'Pharmacy dispense',
+      hint: 'Issued Rx waiting at pharmacy desk',
+      to: '/app/pharmacy',
+      icon: '💊',
+    })
+  }
+
+  if (val('pharmacy_orders') > 0) {
+    actions.push({
+      title: 'Pharmacy orders',
+      hint: 'Review order pipeline and stock impact',
+      to: '/app/pharmacy',
+      icon: '⚗️',
+    })
+  }
+
+  if (val('appointments') > 0) {
+    actions.push({
+      title: 'Visit calendar',
+      hint: 'Queue and attendance for scheduled visits',
+      to: '/app/appointments',
+      icon: '📅',
+    })
+  }
+
+  actions.push({
+    title: 'Symptom intakes',
+    hint: 'Run Care Agent on new patient forms',
+    to: '/app/health-interviews',
+    icon: '🤖',
+  })
+
+  return actions.slice(0, 4)
 }
 
 export default function AnalyticsPage() {
@@ -65,6 +122,7 @@ export default function AnalyticsPage() {
 
   const charts = data?.charts || {}
   const tables = data?.tables || {}
+  const suggestedActions = useMemo(() => buildSuggestedActions(data), [data])
 
   return (
     <main className="mx-auto max-w-6xl px-6 py-8 space-y-8">
@@ -89,6 +147,24 @@ export default function AnalyticsPage() {
 
       {error && <p className="text-sm text-red-400">{error}</p>}
       {loading && <p className="text-slate-400">Loading analytics...</p>}
+
+      <PageNextStep showSecondary={false} />
+
+      {!loading && data && suggestedActions.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-sm font-semibold text-teal-300">🤖 AI suggested actions</h2>
+          <div className="cp-analytics-actions">
+            {suggestedActions.map((action) => (
+              <Link key={action.to + action.title} to={action.to} className="cp-analytics-action-card">
+                <p className="text-sm font-medium text-slate-100">
+                  {action.icon} {action.title}
+                </p>
+                <p className="mt-1 text-xs text-slate-400">{action.hint}</p>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       {!loading && data && (
         <>
@@ -211,7 +287,7 @@ export default function AnalyticsPage() {
                   >
                     <div className="flex justify-between gap-2">
                       <span className="font-mono text-xs text-teal-300">
-                        {p.payment_number || '—'}
+                        {p.payment_number || '-'}
                       </span>
                       <span>{formatCurrency(p.amount)}</span>
                     </div>

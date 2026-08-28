@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { fetchHealth, fetchIntegrationStatus } from '../api/client'
+import { fetchAiSmokeTest, fetchHealth, fetchIntegrationStatus } from '../api/client'
 
 const MODULE_LINKS = [
   { to: '/app/home', label: 'Home' },
@@ -23,7 +23,8 @@ const MODULE_LINKS = [
 export default function IntegrationPage() {
   const [health, setHealth] = useState(null)
   const [status, setStatus] = useState(null)
-  const [loading, setLoading] = useState(true)
+  const [aiSmoke, setAiSmoke] = useState(null)
+  const [aiLoading, setAiLoading] = useState(false)
   const [error, setError] = useState('')
 
   async function load() {
@@ -41,6 +42,18 @@ export default function IntegrationPage() {
     }
   }
 
+  async function runAiSmoke() {
+    setAiLoading(true)
+    try {
+      const res = await fetchAiSmokeTest()
+      setAiSmoke(res?.data ?? null)
+    } catch (err) {
+      setAiSmoke({ ok: false, message: err?.response?.data?.message || err.message })
+    } finally {
+      setAiLoading(false)
+    }
+  }
+
   useEffect(() => {
     load()
   }, [])
@@ -54,7 +67,7 @@ export default function IntegrationPage() {
         <div>
           <h1 className="text-2xl font-semibold">Final Integration</h1>
           <p className="mt-2 text-slate-400">
-            All feature modules use live REST APIs — MongoDB + Express (no mock JSON data layer).
+            All feature modules use live REST APIs - MongoDB + Express (no mock JSON data layer).
           </p>
         </div>
         <button
@@ -67,7 +80,7 @@ export default function IntegrationPage() {
       </div>
 
       {error && <p className="text-sm text-red-400">{error}</p>}
-      {loading && <p className="text-slate-400">Running integration checks…</p>}
+      {loading && <p className="text-slate-400">Running integration checks...</p>}
 
       {!loading && status && (
         <>
@@ -75,7 +88,7 @@ export default function IntegrationPage() {
             <Stat
               label="API health"
               value={(health?.data?.status || health?.status) === 'ok' ? 'ok' : 'down'}
-              hint={`module ${health?.data?.module ?? health?.module ?? '—'}`}
+              hint={`module ${health?.data?.module ?? health?.module ?? '-'}`}
             />
             <Stat
               label="Checks passed"
@@ -87,6 +100,47 @@ export default function IntegrationPage() {
               value={status.mock_json_data_layer ? 'mock JSON' : 'REST + MongoDB'}
               hint={`${status.integration} · ${status.stack || 'mern'}`}
             />
+          </section>
+
+          <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-sm font-medium text-slate-300">AI / LLM smoke test</h2>
+              <button
+                type="button"
+                onClick={runAiSmoke}
+                disabled={aiLoading}
+                className="rounded-lg border border-teal-500/40 px-3 py-2 text-sm text-teal-200 hover:bg-teal-500/10 disabled:opacity-60"
+              >
+                {aiLoading ? 'Testing…' : 'Test Gemini / Groq'}
+              </button>
+            </div>
+            {aiSmoke ? (
+              <div className="cp-teal-surface rounded-xl px-4 py-3 text-sm space-y-1">
+                <p>
+                  <strong>{aiSmoke.ok ? 'Passed' : 'Failed'}</strong> — {aiSmoke.message}
+                </p>
+                {aiSmoke.configured ? (
+                  <p className="cp-teal-surface-muted">
+                    Gemini: {aiSmoke.configured.gemini ? 'yes' : 'no'} · Groq:{' '}
+                    {aiSmoke.configured.groq ? 'yes' : 'no'}
+                  </p>
+                ) : null}
+                {aiSmoke.source ? (
+                  <p className="cp-teal-surface-muted">
+                    Provider: {aiSmoke.source}
+                    {aiSmoke.model ? ` · ${aiSmoke.model}` : ''}
+                  </p>
+                ) : null}
+                {aiSmoke.text_sample ? (
+                  <p className="cp-teal-surface-subtle">Text: {aiSmoke.text_sample}</p>
+                ) : null}
+              </div>
+            ) : (
+              <p className="text-xs text-slate-500">
+                Verifies GEMINI_API_KEY and/or GROQ_API_KEY in server/.env. Rules fallback always works
+                without keys.
+              </p>
+            )}
           </section>
 
           <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 space-y-3">

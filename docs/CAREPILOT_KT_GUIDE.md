@@ -1,8 +1,12 @@
 # CarePilot AI — Knowledge Transfer (KT) Guide
 
+**Developed by Muzaffar Ahmed**
+
 **Audience:** developers, QA, support, and new team members taking over the MERN codebase  
 **Repo:** `E:\Self\CarePilot-MERN`  
-**Companion:** [`CAREPILOT_MASTER_GUIDE.md`](./CAREPILOT_MASTER_GUIDE.md) (product overview) · [`CAREPILOT_PRESENTATION.md`](./CAREPILOT_PRESENTATION.md) (slides)
+**Companions:** [`CAREPILOT_PRODUCT_GUIDE.md`](./CAREPILOT_PRODUCT_GUIDE.md) · [`CAREPILOT_CLIENT_DEMO.md`](./CAREPILOT_CLIENT_DEMO.md) · [`CAREPILOT_QA_GUIDE.md`](./CAREPILOT_QA_GUIDE.md) · [`CAREPILOT_SMTP_SETUP.md`](./CAREPILOT_SMTP_SETUP.md)
+
+**Updated clinic flow:** Sick → Suggest → Book → Visit → (optional Suggest another doctor) → Rx / scan → Medicine → Pay · EN/HI/TA · symptom-grouped care PDF
 
 This KT covers **architecture, folder ownership, conventions, every major flow, APIs, data model, and a handoff checklist**.
 
@@ -25,12 +29,16 @@ This KT covers **architecture, folder ownership, conventions, every major flow, 
 ### Status (as delivered)
 
 - Modules 1–12 implemented (auth → demos/integration)
-- Dashboard `/app/dashboard` wired
-- Light/dark theme with CSS variable remaps
-- Integration status checks green when API + Mongo are up
-- Guided demos role-filtered
-- **Post-parity hardening:** list ACL (`scopeFilters`), assign notifications, book query prefill + `/api/assignments/mine`, medical interview/payments gates, `/app/*` 404 page
-- Parity QA: **29/29** when API + Mongo are healthy
+- **Suggested doctors & book** (Gemini-first, department-only, Auto/Manual)
+- **Doctor booked** status on interview list/detail; appointment may store `health_interview_id`
+- **Doctor desk** surfaces patient details + full latest intake
+- **Two-bill payments:** `doctor_fee` / `medicine_fee`
+- **Ask AI** (`/api/assistant`) with role ACL
+- Gemini-first AI paths; rules automatic fallback
+- Dashboard `/app/dashboard` wired; light/dark theme
+- Guided demos updated for all roles (`client/src/demo/tours.js`)
+- List ACL (`scopeFilters`), assign notifications, medical gates, `/app/*` 404
+- Parity QA: run `node scripts/parity-qa.mjs` when API + Mongo are healthy
 
 ---
 
@@ -88,11 +96,13 @@ This KT covers **architecture, folder ownership, conventions, every major flow, 
 CarePilot-MERN/
 ├── README.md
 ├── docs/
-│   ├── README.md                      ← docs index
-│   ├── CAREPILOT_MASTER_GUIDE.md      ← product master
+│   ├── README.md
+│   ├── CarePilot_Client_Demo.pptx     ← role-wise screenshare PPT
+│   ├── CAREPILOT_CLIENT_DEMO.md       ← presenter click script
+│   ├── CAREPILOT_PRODUCT_GUIDE.md     ← complete product reference
 │   ├── CAREPILOT_KT_GUIDE.md          ← this file
-│   ├── CAREPILOT_PRESENTATION.md      ← slide script
-│   └── MERN_REBUILD_PROMPT.md         ← parity spec
+│   ├── CAREPILOT_QA_GUIDE.md          ← test checklist
+│   └── CAREPILOT_SMTP_SETUP.md        ← email / SMTP
 ├── scripts/
 │   └── parity-qa.mjs                  ← acceptance harness
 ├── client/
@@ -186,20 +196,22 @@ Also: register patient, forgot/reset password, `GET /api/auth/me`, logout clears
 
 ## 6. End-to-end flows (all modules)
 
-### Flow A — Patient symptom intake (voice + form)
+### Flow A — Patient symptom intake → suggest & book
 
 | Step | Actor | UI | API |
 |------|-------|----|-----|
 | 1 | Patient | `/app/health-interviews/new` | — |
 | 2 | Patient | Speak symptoms (Chrome/Edge) or type | — |
 | 3 | Patient | Fill lifestyle fields → Submit | `POST /api/health-interviews` |
-| 4 | Patient | Detail via **View detail** | `GET /api/health-interviews/:id` |
-| 5 | Anyone with access | Analyze lifestyle | `POST .../:id/lifestyle-analysis` |
-| 6 | Anyone with access | Specialist recommendation | `POST .../:id/specialist-recommendation` |
+| 4 | Patient | Redirect → **Suggest & book** | `GET .../:id/suggest-doctors` |
+| 5 | Patient | Auto-book or Manual book | `POST .../:id/book-suggestion` |
+| 6 | System | Assignment (self-allow) + appointment (`health_interview_id`) | `assignDoctor`, `bookAppointment` |
+| 7 | UI | List/detail show **Doctor booked** | `GET /api/health-interviews` (extras) |
+| 8 | Anyone with access | Analyze lifestyle / specialist | `POST .../lifestyle-analysis`, `.../specialist-recommendation` |
 
-**Note:** Medical may view (step 4) but cannot create (step 3 returns 403).
+**Rules:** Suggest list is **department-only** (no all-doctors fallback). Gemini-first; rules if Gemini fails. Medical may view interviews but cannot create (403).
 
-**Key files:** `HealthInterviewFormPage.jsx`, `HealthInterviewsPage.jsx`, `healthInterviewService.js`, `lifestyleAnalysisService.js`, `specialistRecommendationService.js`
+**Key files:** `HealthInterviewFormPage.jsx`, `InterviewSuggestBookPage.jsx`, `interviewSuggestBookService.js`, `doctorMatchService.js`, `specialistRecommendationService.js`, `healthInterviewService.js`
 
 ---
 
@@ -212,11 +224,25 @@ Also: register patient, forgot/reset password, `GET /api/auth/me`, logout clears
 | 3 | System | Steps: analyze → suggest department/doctors → needs_confirm | — |
 | 4 | Admin | Select doctor → Confirm | same endpoint with `{ confirm_doctor_id }` **or** `POST /api/assignments` |
 | 5 | System | Creates `Assignment` (active); **notifies patient + doctor** | `assignmentService.assignDoctor` |
-| 6 | UI | Slot hints become Book links | `/app/appointments/book?doctor_id&date&scheduled_at` |
+| 6 | UI | Shows **Doctor assigned** badge; Suggest & book banner still available | `GET /api/assignments/active?patient_id=` |
+| 7 | UI | Slot hints become Book links | `/app/appointments/book?doctor_id&date&scheduled_at` |
 
-**Rules:** Only `admin` / `navigator` can confirm. Doctor must have linked `User`. Agent never auto-assigns.
+**Rules:** Only `admin` / `navigator` can confirm Care Agent. Prefer patient **Suggest & book** for the happy path; Care Agent for complex / unbooked cases. Doctor must have linked `User`. Agent never silent auto-assigns.
 
 **Key files:** `HealthInterviewDetailPage.jsx`, `careNavigationAgentService.js`, `assignmentService.js`, `routes/ai.js`
+
+---
+
+### Flow B2 — Doctor desk: symptoms & details
+
+| Step | Actor | UI | API |
+|------|-------|----|-----|
+| 1 | Doctor | `/app/doctor-dashboard` | `GET /api/doctor-dashboard` |
+| 2 | Doctor | Select patient | `GET /api/doctor-dashboard/patient-workspace?patient_id=` |
+| 3 | UI | Patient details + **Latest symptoms & intake** + recent forms + briefing | — |
+| 4 | Doctor | Open full form / Symptoms list | `GET /api/health-interviews/:id` |
+
+**Key files:** `DoctorDashboardPage.jsx`, `doctorDashboardService.js`
 
 ---
 
@@ -244,11 +270,11 @@ Also: register patient, forgot/reset password, `GET /api/auth/me`, logout clears
 | 4 | Doctor/Admin | Complete visit | `POST /api/appointments/:id/complete` |
 | 5 | Doctor/Admin | Mark no-show | `POST /api/appointments/:id/no-show` |
 
-**Side effect on complete:** pending payment + notifications; optional discussion rewrite + revisit follow-ups.
+**Side effect on complete:** creates **Doctor fee** (`bill_type: doctor_fee`) pending payment + notifications; optional discussion rewrite + revisit follow-ups.
 
 **List ACL:** `listAppointments` uses `applyDoctorIdScope` + `applyPatientIdScope`.
 
-**Key files:** `AppointmentBookPage.jsx`, `AppointmentsPage.jsx`, `VisitAttendanceModal.jsx`, `appointmentService.js`, `scopeFilters.js`
+**Key files:** `AppointmentBookPage.jsx`, `AppointmentsPage.jsx`, `VisitAttendanceModal.jsx`, `appointmentService.js`, `paymentService.js`, `scopeFilters.js`
 
 ---
 
@@ -310,16 +336,17 @@ Statuses: `not_given` | `partial` | `given`.
 
 ---
 
-### Flow I — Payments
+### Flow I — Payments (two bill types)
 
 | Step | Actor | UI | API |
 |------|-------|----|-----|
-| 1 | System | After visit complete / fulfill / give | creates `Payment` status `pending` |
+| 1a | System | After visit **completed** | `Payment` `bill_type: doctor_fee` pending |
+| 1b | System | After pharmacy **Give** / fulfill | `Payment` `bill_type: medicine_fee` pending |
 | 2 | Patient | `/app/payments` | `GET /api/payments/payable`, `GET /api/payments` |
-| 3 | Patient | Pay UPI/card/cash | `POST /api/payments/simulate` `{ method, appointment_id \| pharmacy_order_id }` |
-| 4 | Admin/Doctor | Payments board filters | `GET /api/payments?status=` (scoped for doctor) |
+| 3 | Patient | Pay UPI/card/cash | `POST /api/payments/simulate` |
+| 4 | Admin/Doctor | Payments board | `GET /api/payments?status=` (scoped for doctor) |
 
-**Forbidden for medical:** list, payable, simulate (403). Staff UI = admin / navigator / doctor only.
+**UI badges:** Doctor fee · Medicine fee. **Not at booking.** Forbidden for medical (403).
 
 ---
 
@@ -342,11 +369,23 @@ Channels: `toast` | `email` | `sms` | `in_app` (email/SMS are mock previews).
 
 | Feature | UI | API |
 |---------|----|-----|
-| Lab reports upload/summarize | `/app/reports` | `/api/reports` (doctor scoped; medical forbidden on list) |
-| Patient journey timeline | `/app/journey` | `/api/journey` |
-| Analytics charts | `/app/analytics` | `/api/analytics/report` (admin/navigator/doctor/patient) |
-| Overview dashboard | `/app/dashboard` | `/api/dashboard` |
+| **Lab reports only** (PDF/images) | `/app/reports` | `/api/reports` — doctor sees prior labs only if referred (`DoctorReferral`) |
+| **Prescription scan** (images/PDF/DOC) | `/app/prescriptions/new` | `POST /api/prescriptions/upload-scan` (+ extract → draft) |
+| Care report PDF (by symptom) | Journey download | `GET /api/journey/care-report` → `by_symptoms[]` |
+| Patient journey timeline | `/app/journey` | `/api/journey` · `/api/journey/progress` |
+| Analytics (charts + overview) | `/app/analytics` | `/api/analytics/report` |
 | System status | `/app/integration` | `/api/integration/status` |
+
+### Flow K2 — Doctor referral (suggest & book)
+
+| Step | Actor | Detail |
+|------|-------|--------|
+| 1 | Doctor | Desk → Suggest another doctor | `GET /api/referrals/suggestable-doctors?patient_id=` |
+| 2 | Doctor | Pick doctor + optional slot | `POST /api/referrals` `{ patient_id, to_doctor_id, scheduled_at?, reason }` |
+| 3 | System | Creates `DoctorReferral`, active `Assignment`, optional appointment; notifies target doctor + patient + admins |
+| 4 | Referred MD | Prior lab reports unlocked on desk / reports list |
+
+**Key files:** `DoctorReferral.js`, `referralService.js`, `routes/referrals.js`, `SuggestDoctorModal.jsx`, `reportService.js` (ACL)
 
 ---
 
@@ -354,7 +393,7 @@ Channels: `toast` | `email` | `sms` | `in_app` (email/SMS are mock previews).
 
 | Step | Detail |
 |------|--------|
-| Entry | ▶ Watch demo |
+| Entry | ▶ Demo |
 | Filter | `listDemoToursForRole(role)` in `tours.js` |
 | Runtime | `DemoTourContext` + `DemoTourOverlay` |
 | Full tour | May switch among demo accounts; includes **book prefill** step |
@@ -370,12 +409,13 @@ Channels: `toast` | `email` | `sms` | `in_app` (email/SMS are mock previews).
 | Doctor desk | | ✓ | | ✓ |
 | Patients | ✓ (self/list) | ✓ | ✓ read | ✓ |
 | Doctors | ✓ find | | | ✓ CRUD |
-| Symptoms / interviews | ✓ create + view | ✓ view | ✓ **view only** | ✓ + Care Agent |
+| Symptoms / interviews | ✓ create + **suggest & book** | ✓ view + desk intake | ✓ **view only** | ✓ + Care Agent |
 | AI Lab | | ✓ | | ✓ |
-| Visits / Book | ✓ (prefill) | ✓ | | ✓ |
+| Visits / Book | ✓ suggest-book + classic | ✓ | | ✓ |
 | Prescriptions | ✓ view | ✓ issue | ✓ list | ✓ |
-| Pharmacy | ✓ orderable | limited | ✓ desk | ✓ approve |
-| Payments | ✓ pay | ✓ scoped | ✗ | ✓ board |
+| Pharmacy | ✓ orderable | limited | ✓ desk | ✓ inventory + approve |
+| Payments | ✓ Doctor/Medicine fee | ✓ scoped | ✗ | ✓ board |
+| Ask AI | ✓ self | ✓ assigned | ✓ Rx/stock | ✓ full |
 | Reports / Journey / Follow-ups / Messages | ✓ | ✓* | ✓* | ✓ |
 | Analytics / Integration / Dashboard | ✓ overview | ✓ | | ✓ |
 
@@ -395,18 +435,21 @@ Channels: `toast` | `email` | `sms` | `in_app` (email/SMS are mock previews).
 ### Core clinical
 - Patients / Doctors: REST CRUD under `/api/patients`, `/api/doctors`
 - Interviews: `/api/health-interviews` + nested lifestyle / specialist (**medical cannot POST create**)
+- Suggest & book: `GET /api/health-interviews/:id/suggest-doctors`, `POST /api/health-interviews/:id/book-suggestion`
 - Care Agent: `POST /api/ai/care-agent/interviews/:id/run`
-- Assignments: `GET /api/assignments/suggestions/:interviewId`, `POST /api/assignments`, `GET /api/assignments/mine`
+- Assignments: `GET /api/assignments/suggestions/:interviewId`, `POST /api/assignments`, `GET /api/assignments/mine`, `GET /api/assignments/active?patient_id=`
+- Assistant: `POST /api/assistant/chat`
 - Appointments: `/api/appointments` (+ slots, complete, no-show, rewrite)
 - Doctor desk: `/api/doctor-dashboard`
-- Prescriptions: `/api/prescriptions` (+ issue, cancel, explain)
+- Prescriptions: `/api/prescriptions` (+ issue, cancel, explain, **upload-scan**)
+- Referrals: `/api/referrals` (+ suggestable-doctors, patient list)
 
 ### Pharmacy & money
 - `/api/pharmacy/medicines|stock|orders|orderable|dispense|dispense-status|stock-requests`
 - `/api/payments` (+ payable, simulate) — **not medical**
 
 ### Engagement & ops
-- `/api/notifications`, `/api/follow-ups`, `/api/journey`, `/api/reports`
+- `/api/notifications`, `/api/follow-ups`, `/api/journey` (+ care-report, progress), `/api/reports`
 - `/api/analytics/report`, `/api/dashboard`, `/api/integration/status`
 - `/api/ai/routing-eval`, `/api/ai/routing-eval/cases`
 - `/api/health`
@@ -541,4 +584,4 @@ Acceptance criteria (from rebuild prompt §13): login 4 roles; Care Agent confir
 
 ---
 
-**End of KT guide.** Product narrative: [`CAREPILOT_MASTER_GUIDE.md`](./CAREPILOT_MASTER_GUIDE.md) · Slides: [`CAREPILOT_PRESENTATION.md`](./CAREPILOT_PRESENTATION.md).
+**End of KT guide.** Product: [`CAREPILOT_PRODUCT_GUIDE.md`](./CAREPILOT_PRODUCT_GUIDE.md) · Client demo: [`CAREPILOT_CLIENT_DEMO.md`](./CAREPILOT_CLIENT_DEMO.md).

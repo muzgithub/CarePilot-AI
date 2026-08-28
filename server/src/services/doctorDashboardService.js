@@ -8,7 +8,7 @@ import { LifestyleAnalysis } from '../models/LifestyleAnalysis.js'
 import { Patient } from '../models/Patient.js'
 import { SpecialistRecommendation } from '../models/SpecialistRecommendation.js'
 import { formatDateOnly, formatDateTime, mapAppointment } from './appointmentService.js'
-import { generateJson, isGeminiConfigured } from '../utils/gemini.js'
+import { generateJson, generateJsonWithMeta, isLlmConfigured } from '../utils/gemini.js'
 
 function httpError(message, status) {
   const err = new Error(message)
@@ -66,8 +66,8 @@ function rulesBriefing(patient, interview, lifestyle, recommendation) {
   }
 }
 
-async function geminiBriefing(patient, interview, lifestyle, recommendation) {
-  if (!isGeminiConfigured()) return null
+async function llmBriefing(patient, interview, lifestyle, recommendation) {
+  if (!isLlmConfigured()) return null
   const prompt = `You are CarePilot doctor briefing assistant. Never diagnose. Return JSON:
 {"headline":"...","text":"...","bullets":["..."]}
 Patient: ${patient.full_name}
@@ -77,13 +77,14 @@ Latest symptoms: ${interview?.symptoms || 'n/a'}
 Duration: ${interview?.symptom_duration || 'n/a'}
 Lifestyle: ${lifestyle ? `${lifestyle.overall_score}/100 ${lifestyle.overall_band}` : 'n/a'}
 Department suggestion: ${recommendation?.department || 'n/a'} (${recommendation?.priority || 'n/a'})`
-  const json = await generateJson(prompt)
+  const meta = await generateJsonWithMeta(prompt)
+  const json = meta.data
   if (!json?.headline || !json?.text) return null
   return {
     headline: String(json.headline),
     text: String(json.text),
     bullets: Array.isArray(json.bullets) ? json.bullets.map(String) : [],
-    source: 'gemini',
+    source: meta.provider || 'gemini',
     disclaimer: DISCLAIMER,
   }
 }
@@ -205,7 +206,7 @@ export async function doctorDashboardOverview(actor, { doctorId } = {}) {
   }
 }
 
-export async function patientWorkspace(actor, { patientId, doctorId, preferGemini = false } = {}) {
+export async function patientWorkspace(actor, { patientId, doctorId, preferGemini = true } = {}) {
   if (!['admin', 'navigator', 'doctor'].includes(actor.role)) {
     throw httpError('Forbidden', 403)
   }
@@ -230,6 +231,10 @@ export async function patientWorkspace(actor, { patientId, doctorId, preferGemin
   const interview = await HealthInterview.findOne({ patient_id: patientId }).sort({
     created_at: -1,
   })
+  const recentInterviews = await HealthInterview.find({ patient_id: patientId })
+    .sort({ created_at: -1 })
+    .limit(8)
+
   let lifestyle = null
   let recommendation = null
   if (interview) {
@@ -246,15 +251,35 @@ export async function patientWorkspace(actor, { patientId, doctorId, preferGemin
         id: interview._id.toString(),
         symptoms: interview.symptoms,
         symptom_duration: interview.symptom_duration,
+        allergies: interview.allergies,
+        medical_history: interview.medical_history,
+        current_medicines: interview.current_medicines,
+        diet: interview.diet,
+        exercise: interview.exercise,
+        sleep_hours: interview.sleep_hours,
+        water_intake_liters: interview.water_intake_liters,
+        smoking: interview.smoking,
+        alcohol: interview.alcohol,
+        stress_level: interview.stress_level,
+        coordinator_summary: interview.coordinator_summary,
         status: interview.status,
         created_at: interview.created_at,
       }
     : null
+  const recentInterviewsJson = recentInterviews.map((row) => ({
+    id: row._id.toString(),
+    symptoms: row.symptoms,
+    symptom_duration: row.symptom_duration,
+    status: row.status,
+    created_at: row.created_at,
+  }))
   const lifestyleJson = lifestyle
     ? {
         id: lifestyle._id.toString(),
         overall_score: lifestyle.overall_score,
         overall_band: lifestyle.overall_band,
+        summary_text: lifestyle.summary_text || null,
+        source: lifestyle.source || 'rules',
       }
     : null
   const recJson = recommendation
@@ -269,8 +294,38 @@ export async function patientWorkspace(actor, { patientId, doctorId, preferGemin
 
   let ai_summary = rulesBriefing(patient, interview, lifestyleJson, recJson)
   if (preferGemini) {
-    const g = await geminiBriefing(patient, interview, lifestyleJson, recJson)
+    const g = await llmBriefing(patient, interview, lifestyleJson, recJson)
     if (g) ai_summary = g
+  }
+
+  let reports = []
+  let prescriptions = []
+  let priorReportsUnlocked = false
+  try {
+    const { listReports } = await import('./reportService.js')
+    const { doctorHasIncomingReferral } = await import('./referralService.js')
+    const { Prescription } = await import('../models/Prescription.js')
+    priorReportsUnlocked = await doctorHasIncomingReferral(doctor._id, patient._id)
+    const rep = await listReports(actor, { patient_id: patientId, per_page: 8 })
+    reports = (rep.items || []).map((r) => ({
+      id: r.id,
+      title: r.title,
+      status: r.status,
+      summary_text: r.summary_text,
+      created_at: r.created_at,
+      prior_visible_via_referral: r.prior_visible_via_referral,
+    }))
+    const rxRows = await Prescription.find({ patient_id: patient._id })
+      .sort({ created_at: -1 })
+      .limit(8)
+    prescriptions = rxRows.map((rx) => ({
+      id: rx._id.toString(),
+      prescription_number: rx.prescription_number,
+      status: rx.status,
+      created_at: rx.created_at,
+    }))
+  } catch {
+    /* optional modules */
   }
 
   return {
@@ -287,6 +342,11 @@ export async function patientWorkspace(actor, { patientId, doctorId, preferGemin
       full_name: patient.full_name,
       email: patient.email,
       phone: patient.phone,
+      date_of_birth: patient.date_of_birth
+        ? patient.date_of_birth.toISOString().slice(0, 10)
+        : null,
+      gender: patient.gender || null,
+      address: patient.address || null,
       allergies: patient.allergies,
       medical_history: patient.medical_history,
       blood_group: patient.blood_group,
@@ -294,13 +354,15 @@ export async function patientWorkspace(actor, { patientId, doctorId, preferGemin
     appointments: await Promise.all(appts.map((a) => mapAppointment(a, patient, doctor))),
     ai_summary,
     latest_interview: interviewJson,
+    recent_interviews: recentInterviewsJson,
     lifestyle_analysis: lifestyleJson,
     specialist_recommendation: recJson,
-    reports: [],
-    prescriptions: [],
+    reports,
+    prescriptions,
+    prior_reports_unlocked: priorReportsUnlocked,
     modules: {
-      reports: false,
-      prescriptions: false,
+      reports: true,
+      prescriptions: true,
     },
     disclaimer: DISCLAIMER,
   }

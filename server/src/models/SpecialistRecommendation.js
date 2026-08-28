@@ -30,7 +30,7 @@ const specialistRecommendationSchema = new mongoose.Schema(
     disclaimer: { type: String, required: true },
     source: {
       type: String,
-      enum: ['gemini', 'rules'],
+      enum: ['gemini', 'groq', 'rules'],
       required: true,
     },
     raw_response: { type: mongoose.Schema.Types.Mixed, default: {} },
@@ -41,6 +41,7 @@ const specialistRecommendationSchema = new mongoose.Schema(
 )
 
 specialistRecommendationSchema.methods.toPublicJSON = function toPublicJSON() {
+  const raw = this.raw_response && typeof this.raw_response === 'object' ? this.raw_response : {}
   return {
     id: this._id.toString(),
     health_interview_id: this.health_interview_id.toString(),
@@ -51,6 +52,8 @@ specialistRecommendationSchema.methods.toPublicJSON = function toPublicJSON() {
     reason: this.reason,
     disclaimer: this.disclaimer,
     source: this.source,
+    gemini_error: raw.gemini_error || null,
+    gemini_model: raw.gemini_model || null,
     created_at: this.created_at,
     updated_at: this.updated_at,
   }

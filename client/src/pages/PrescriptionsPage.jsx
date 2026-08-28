@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import AppPageShell from '../components/AppPageShell'
+import ResponsiveDataTable from '../components/ResponsiveDataTable'
 import { cancelPrescription, fetchPrescriptions, issuePrescription } from '../api/client'
 import { useAuth } from '../context/AuthContext'
 
@@ -68,25 +70,23 @@ export default function PrescriptionsPage() {
   const pagination = data?.pagination
 
   return (
-    <main className="mx-auto max-w-6xl px-6 py-8 space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">Medicines</h1>
-          <p className="mt-1 text-sm text-slate-400">
-            {isPatient ? 'Your prescriptions — order from here' : 'Write and issue prescriptions'}
-          </p>
-        </div>
-        {canWrite && (
-          <Link
-            to="/app/prescriptions/new"
-            className="rounded-lg bg-teal-500 px-4 py-2 text-sm font-medium text-slate-950 hover:bg-teal-400"
-          >
-            New prescription
-          </Link>
-        )}
-      </div>
-
-      <div className="rounded-xl border border-amber-700/40 bg-amber-950/20 px-4 py-3 text-sm text-amber-200">
+    <AppPageShell
+      title="Medicines"
+      subtitle={isPatient ? 'Your prescriptions - order from here' : 'Write and issue prescriptions'}
+      actions={
+        canWrite ? (
+          <div className="flex flex-wrap gap-2">
+            <Link to="/app/reports" className="cp-btn">
+              Upload scanned Rx
+            </Link>
+            <Link to="/app/prescriptions/new" className="cp-btn cp-btn-primary">
+              New prescription
+            </Link>
+          </div>
+        ) : null
+      }
+    >
+      <div className="cp-alert" style={{ borderColor: 'var(--cp-warn-border)', background: 'var(--cp-warn-bg)', color: 'var(--cp-warn-text)' }}>
         {data?.disclaimer ||
           'This recommendation is not a medical diagnosis. Please consult a licensed healthcare professional.'}
       </div>
@@ -97,7 +97,7 @@ export default function PrescriptionsPage() {
           setPage(1)
           setStatus(e.target.value)
         }}
-        className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm"
+        className="field field-input max-w-xs"
       >
         <option value="">All statuses</option>
         <option value="draft">Draft</option>
@@ -105,122 +105,56 @@ export default function PrescriptionsPage() {
         <option value="cancelled">Cancelled</option>
       </select>
 
-      {error && <p className="text-sm text-red-400">{error}</p>}
+      {error && <p className="cp-alert cp-alert-error">{error}</p>}
+      {loading ? <p style={{ color: 'var(--cp-muted)' }}>Loading...</p> : null}
 
-      <section className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/70">
-        <table className="min-w-full text-left text-sm">
-          <thead className="border-b border-slate-800 text-slate-400">
-            <tr>
-              <th className="px-4 py-3 font-medium">Number</th>
-              <th className="px-4 py-3 font-medium">Patient</th>
-              <th className="px-4 py-3 font-medium">Doctor</th>
-              <th className="px-4 py-3 font-medium">Items</th>
-              <th className="px-4 py-3 font-medium">Status</th>
-              <th className="px-4 py-3 font-medium">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading && (
-              <tr>
-                <td colSpan={6} className="px-4 py-8 text-slate-500">
-                  Loading...
-                </td>
-              </tr>
-            )}
-            {!loading && items.length === 0 && (
-              <tr>
-                <td colSpan={6} className="px-4 py-8 text-slate-500">
-                  No prescriptions found.
-                </td>
-              </tr>
-            )}
-            {!loading &&
-              items.map((rx) => (
-                <tr key={rx.id} className="border-t border-slate-800/80">
-                  <td className="px-4 py-3 font-mono text-xs text-teal-300">
-                    {rx.prescription_number}
-                  </td>
-                  <td className="px-4 py-3">
-                    <p>{rx.patient_name}</p>
-                    <p className="text-xs text-slate-500">{rx.patient_code}</p>
-                  </td>
-                  <td className="px-4 py-3">
-                    <p>{rx.doctor_name}</p>
-                    <p className="text-xs text-slate-500">{rx.doctor_code}</p>
-                  </td>
-                  <td className="px-4 py-3">{rx.item_count}</td>
-                  <td className="px-4 py-3">
-                    <span className="rounded bg-slate-800 px-2 py-0.5 text-xs">{rx.status}</span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex flex-wrap gap-2">
-                      <Link
-                        to={`/app/prescriptions/${rx.id}`}
-                        className="text-teal-400 hover:underline"
-                      >
-                        Open
-                      </Link>
-                      {isPatient && rx.status === 'issued' && (
-                        <Link
-                          to={`/app/pharmacy?prescription_id=${rx.id}`}
-                          className="text-teal-300 hover:underline"
-                        >
-                          Order
-                        </Link>
-                      )}
-                      {canWrite && rx.status === 'draft' && (
-                        <button
-                          type="button"
-                          disabled={busyId === rx.id}
-                          onClick={() => handleIssue(rx.id)}
-                          className="text-teal-300 hover:underline disabled:opacity-50"
-                        >
-                          Issue
-                        </button>
-                      )}
-                      {canWrite && rx.status !== 'cancelled' && (
-                        <button
-                          type="button"
-                          disabled={busyId === rx.id}
-                          onClick={() => handleCancel(rx.id, rx.prescription_number)}
-                          className="text-red-400 hover:underline disabled:opacity-50"
-                        >
-                          Cancel
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-          </tbody>
-        </table>
-      </section>
+      <ResponsiveDataTable
+        emptyMessage="No prescriptions found."
+        getRowKey={(rx) => rx.id}
+        mobileTitle={(rx) => rx.prescription_number}
+        columns={[
+          { key: 'number', label: 'Number', render: (rx) => <span className="font-mono text-xs" style={{ color: 'var(--cp-accent)' }}>{rx.prescription_number}</span> },
+          { key: 'patient', label: 'Patient', render: (rx) => (<><p>{rx.patient_name}</p><p className="text-xs" style={{ color: 'var(--cp-faint)' }}>{rx.patient_code}</p></>) },
+          { key: 'doctor', label: 'Doctor', render: (rx) => (<><p>{rx.doctor_name}</p><p className="text-xs" style={{ color: 'var(--cp-faint)' }}>{rx.doctor_code}</p></>) },
+          { key: 'items', label: 'Items', render: (rx) => rx.item_count },
+          { key: 'status', label: 'Status', render: (rx) => <span className="cp-badge">{rx.status}</span> },
+          {
+            key: 'actions',
+            label: 'Actions',
+            render: (rx) => (
+              <div className="flex flex-wrap gap-2 text-sm">
+                <Link to={`/app/prescriptions/${rx.id}`} style={{ color: 'var(--cp-accent)' }}>Open</Link>
+                {isPatient && rx.status === 'issued' && (
+                  <Link to={`/app/pharmacy?prescription_id=${rx.id}`} style={{ color: 'var(--cp-accent)' }}>Order</Link>
+                )}
+                {canWrite && rx.status === 'draft' && (
+                  <button type="button" disabled={busyId === rx.id} onClick={() => handleIssue(rx.id)} style={{ color: 'var(--cp-accent)' }}>Issue</button>
+                )}
+                {canWrite && rx.status !== 'cancelled' && (
+                  <button type="button" disabled={busyId === rx.id} onClick={() => handleCancel(rx.id, rx.prescription_number)} style={{ color: 'var(--cp-danger)' }}>Cancel</button>
+                )}
+              </div>
+            ),
+          },
+        ]}
+        rows={loading ? [] : items}
+      />
 
       {pagination && (
-        <div className="flex items-center justify-between text-sm text-slate-400">
+        <div className="flex flex-wrap items-center justify-between gap-3 text-sm" style={{ color: 'var(--cp-muted)' }}>
           <p>
             Page {pagination.page} of {pagination.total_pages} · {pagination.total} total
           </p>
           <div className="flex gap-2">
-            <button
-              type="button"
-              disabled={pagination.page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="rounded-lg border border-slate-700 px-3 py-1.5 disabled:opacity-40"
-            >
+            <button type="button" className="cp-btn" disabled={pagination.page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>
               Previous
             </button>
-            <button
-              type="button"
-              disabled={pagination.page >= pagination.total_pages}
-              onClick={() => setPage((p) => p + 1)}
-              className="rounded-lg border border-slate-700 px-3 py-1.5 disabled:opacity-40"
-            >
+            <button type="button" className="cp-btn" disabled={pagination.page >= pagination.total_pages} onClick={() => setPage((p) => p + 1)}>
               Next
             </button>
           </div>
         </div>
       )}
-    </main>
+    </AppPageShell>
   )
 }

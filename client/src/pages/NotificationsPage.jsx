@@ -1,17 +1,19 @@
 import { useEffect, useState } from 'react'
 import {
   fetchNotifications,
+  fetchPatients,
   markAllNotificationsRead,
   markNotificationRead,
+  sendCareReminder,
   sendNotification,
 } from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 
 const CHANNELS = [
+  { id: 'in_app', label: 'In-app + Email', hint: 'Bell inbox and SMTP email together' },
+  { id: 'email', label: 'Email only', hint: 'SMTP email (or queued if SMTP unset)' },
   { id: 'toast', label: 'Toast', hint: 'In-browser toast popup' },
-  { id: 'email', label: 'Mock Email', hint: 'Stored mock email preview' },
-  { id: 'sms', label: 'Mock SMS', hint: 'Stored mock SMS preview' },
 ]
 
 export default function NotificationsPage() {
@@ -27,12 +29,15 @@ export default function NotificationsPage() {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [form, setForm] = useState({
-    channel: 'toast',
+    channel: 'in_app',
     title: '',
     body: '',
     recipient: '',
   })
+  const [reminder, setReminder] = useState({ user_id: '', title: 'Care reminder', body: '' })
+  const [patients, setPatients] = useState([])
   const [lastMock, setLastMock] = useState(null)
+  const isAdmin = user?.role === 'admin' || user?.role === 'navigator'
 
   async function load(nextPage = page, nextChannel = channelFilter) {
     setLoading(true)
@@ -58,6 +63,13 @@ export default function NotificationsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, channelFilter])
 
+  useEffect(() => {
+    if (!isAdmin) return
+    fetchPatients({ page: 1, perPage: 50 })
+      .then((res) => setPatients(res?.data?.items || []))
+      .catch(() => setPatients([]))
+  }, [isAdmin])
+
   async function handleSend(e) {
     e.preventDefault()
     setBusy(true)
@@ -70,6 +82,7 @@ export default function NotificationsPage() {
         body: form.body,
         user_id: user?.id,
         show_toast: true,
+        also_email: form.channel === 'in_app' || form.channel === 'toast',
       }
       if (form.recipient) payload.recipient = form.recipient
 
@@ -78,7 +91,7 @@ export default function NotificationsPage() {
       if (toast) {
         pushToast(toast)
       }
-      setLastMock(res?.data?.mock ?? null)
+      setLastMock(res?.data?.mock ?? res?.data?.email_copy?.mock ?? null)
       setMessage(`Sent via ${form.channel} (${res?.data?.notification?.delivery_status || 'sent'})`)
       setForm((f) => ({ ...f, title: '', body: '', recipient: '' }))
       await load(1, channelFilter)
@@ -121,7 +134,7 @@ export default function NotificationsPage() {
         <div>
           <h1 className="text-2xl font-semibold">Messages</h1>
           <p className="mt-2 text-slate-400">
-            Toast popups, mock email, and mock SMS — nothing is delivered externally.
+            Real-time inbox with header bell · Email via SMTP when configured · Admin can send care reminders
           </p>
         </div>
         <p className="text-sm text-amber-200">Unread: {unread}</p>
@@ -129,6 +142,71 @@ export default function NotificationsPage() {
 
       {message && <p className="text-sm text-teal-300">{message}</p>}
       {error && <p className="text-sm text-red-400">{error}</p>}
+
+      {isAdmin && (
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault()
+            setBusy(true)
+            setError('')
+            setMessage('')
+            try {
+              const patient = patients.find((p) => String(p.id) === String(reminder.user_id))
+              const targetUserId = patient?.user_id || reminder.user_id
+              await sendCareReminder({
+                user_id: targetUserId,
+                title: reminder.title || 'Care reminder',
+                body: reminder.body,
+              })
+              setMessage('Care reminder sent (in-app + email)')
+              setReminder((r) => ({ ...r, body: '' }))
+              await load(1, channelFilter)
+              setPage(1)
+            } catch (err) {
+              setError(err?.response?.data?.message || err.message || 'Reminder failed')
+            } finally {
+              setBusy(false)
+            }
+          }}
+          className="space-y-4 rounded-2xl border border-teal-500/30 bg-teal-500/5 p-6"
+        >
+          <h2 className="text-sm font-medium text-teal-200">Admin · Send care reminder</h2>
+          <select
+            required
+            className="field w-full"
+            value={reminder.user_id}
+            onChange={(e) => setReminder((r) => ({ ...r, user_id: e.target.value }))}
+          >
+            <option value="">Select patient...</option>
+            {patients.map((p) => (
+              <option key={p.id} value={p.user_id || p.id}>
+                {p.full_name} ({p.patient_code || p.email || p.id})
+              </option>
+            ))}
+          </select>
+          <input
+            className="field w-full"
+            value={reminder.title}
+            onChange={(e) => setReminder((r) => ({ ...r, title: e.target.value }))}
+            placeholder="Reminder title"
+          />
+          <textarea
+            required
+            rows={3}
+            className="field w-full"
+            value={reminder.body}
+            onChange={(e) => setReminder((r) => ({ ...r, body: e.target.value }))}
+            placeholder="Reminder message for in-app + email"
+          />
+          <button
+            type="submit"
+            disabled={busy}
+            className="rounded-lg bg-teal-500 px-4 py-2.5 text-sm font-medium text-slate-950 hover:bg-teal-400 disabled:opacity-60"
+          >
+            {busy ? 'Sending...' : 'Send reminder (bell + email)'}
+          </button>
+        </form>
+      )}
 
       <form
         onSubmit={handleSend}
@@ -171,7 +249,7 @@ export default function NotificationsPage() {
           <input
             value={form.recipient}
             onChange={(e) => setForm((f) => ({ ...f, recipient: e.target.value }))}
-            placeholder={form.channel === 'email' ? 'Email (optional — defaults to your login)' : 'Phone (optional)'}
+            placeholder={form.channel === 'email' ? 'Email (optional - defaults to your login)' : 'Phone (optional)'}
             className="field w-full"
           />
         )}
@@ -180,7 +258,7 @@ export default function NotificationsPage() {
           disabled={busy}
           className="rounded-lg bg-teal-500 px-4 py-2.5 text-sm font-medium text-slate-950 hover:bg-teal-400 disabled:opacity-60"
         >
-          {busy ? 'Sending…' : `Send ${form.channel}`}
+          {busy ? 'Sending...' : `Send ${form.channel}`}
         </button>
       </form>
 
@@ -306,18 +384,6 @@ export default function NotificationsPage() {
           </div>
         )}
       </section>
-
-      <style>{`
-        .field {
-          border-radius: 0.5rem;
-          border: 1px solid rgb(51 65 85);
-          background: rgb(2 6 23);
-          padding: 0.5rem 0.75rem;
-          font-size: 0.875rem;
-          outline: none;
-        }
-        .field:focus { border-color: rgb(20 184 166); }
-      `}</style>
     </main>
   )
 }

@@ -1,10 +1,13 @@
 import { useState } from 'react'
 import { completeAppointment, rewriteAppointmentDiscussion } from '../api/client'
+import { useLanguage } from '../context/LanguageContext'
 
 /**
  * Doctor marks patient attended: discussion notes, AI rewrite, optional revisit date.
+ * Guided path: Complete + Issue Rx continues to new prescription.
  */
 export default function VisitAttendanceModal({ appointment, onClose, onSaved }) {
+  const { t } = useLanguage()
   const [discussionRaw, setDiscussionRaw] = useState('')
   const [discussionSummary, setDiscussionSummary] = useState('')
   const [summarySource, setSummarySource] = useState('')
@@ -38,8 +41,7 @@ export default function VisitAttendanceModal({ appointment, onClose, onSaved }) 
     }
   }
 
-  async function handleSubmit(e) {
-    e.preventDefault()
+  async function saveVisit(continueToRx = false) {
     setBusy(true)
     setError('')
     try {
@@ -51,13 +53,19 @@ export default function VisitAttendanceModal({ appointment, onClose, onSaved }) 
         revisit_notes: revisitNotes.trim() || undefined,
       }
       const res = await completeAppointment(appointment.id, payload)
-      onSaved?.(res?.data?.appointment || res?.data)
+      const appt = res?.data?.appointment || res?.data
       onClose?.()
+      onSaved?.(appt, { continueToRx })
     } catch (err) {
       setError(err?.response?.data?.message || err.message || 'Could not save visit')
     } finally {
       setBusy(false)
     }
+  }
+
+  async function handleSubmit(e) {
+    e.preventDefault()
+    await saveVisit(false)
   }
 
   return (
@@ -74,6 +82,10 @@ export default function VisitAttendanceModal({ appointment, onClose, onSaved }) 
             </h2>
             <p className="mt-1 text-sm text-slate-400">
               {appointment.patient_name} · {appointment.appointment_number}
+              {appointment.fee != null ? ` · Doctor fee ₹${Number(appointment.fee).toFixed(2)}` : ''}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              Completing the visit creates a Doctor fee bill for the patient to pay.
             </p>
           </div>
           <button
@@ -94,7 +106,7 @@ export default function VisitAttendanceModal({ appointment, onClose, onSaved }) 
               onChange={(e) => setDiscussionRaw(e.target.value)}
               rows={4}
               className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100"
-              placeholder="What you discussed — symptoms reviewed, advice given, next steps…"
+              placeholder="What you discussed - symptoms reviewed, advice given, next steps..."
             />
           </label>
 
@@ -164,7 +176,7 @@ export default function VisitAttendanceModal({ appointment, onClose, onSaved }) 
             professional.
           </p>
 
-          <div className="flex justify-end gap-2 pt-1">
+          <div className="flex flex-wrap justify-end gap-2 pt-1">
             <button
               type="button"
               onClick={onClose}
@@ -175,9 +187,17 @@ export default function VisitAttendanceModal({ appointment, onClose, onSaved }) 
             <button
               type="submit"
               disabled={busy}
+              className="rounded-lg border border-teal-600/60 px-4 py-2 text-sm text-teal-200 hover:bg-teal-950/40 disabled:opacity-50"
+            >
+              {busy ? 'Saving...' : 'Complete visit'}
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => saveVisit(true)}
               className="rounded-lg bg-teal-500 px-4 py-2 text-sm font-medium text-slate-950 hover:bg-teal-400 disabled:opacity-50"
             >
-              {busy ? 'Saving…' : 'Submit — patient attended'}
+              {busy ? 'Saving...' : t('completeAndRx')}
             </button>
           </div>
         </form>

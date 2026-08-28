@@ -1,5 +1,8 @@
+﻿import { useLanguage } from '../context/LanguageContext'
+import { downloadCareReportPdf } from '../lib/pdfDocs'
 import { useEffect, useState } from 'react'
-import { fetchJourneyTimeline, fetchPatients } from '../api/client'
+import { fetchCareReport, fetchJourneyTimeline, fetchPatients } from '../api/client'
+import CareProgressBar from '../components/CareProgressBar'
 import { useAuth } from '../context/AuthContext'
 
 const STAGE_COLORS = {
@@ -18,12 +21,15 @@ const STAGE_COLORS = {
 
 export default function JourneyTimelinePage() {
   const { user } = useAuth()
+  const { t } = useLanguage()
   const isPatient = user?.role === 'patient'
+  const canReport = ['patient', 'doctor', 'admin', 'navigator'].includes(user?.role)
   const [patients, setPatients] = useState([])
   const [patientId, setPatientId] = useState('')
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [reportBusy, setReportBusy] = useState(false)
 
   useEffect(() => {
     if (isPatient) {
@@ -66,36 +72,63 @@ export default function JourneyTimelinePage() {
     }
   }
 
+  async function handleCareReportPdf() {
+    setReportBusy(true)
+    setError('')
+    try {
+      const res = await fetchCareReport(isPatient ? undefined : patientId)
+      downloadCareReportPdf(res?.data)
+    } catch (err) {
+      setError(err?.response?.data?.message || err.message || 'Care report failed')
+    } finally {
+      setReportBusy(false)
+    }
+  }
+
   return (
     <main className="mx-auto max-w-4xl px-6 py-8 space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold">My journey</h1>
+          <h1 className="text-2xl font-semibold">{t('myJourney')}</h1>
           <p className="mt-2 text-slate-400">
-            Complete path from symptoms to follow-up — navigation guidance only, not a diagnosis.
+            Complete path from symptoms to follow-up - navigation guidance only, not a diagnosis.
           </p>
         </div>
-        {!isPatient && (
-          <select
-            value={patientId}
-            onChange={(e) => setPatientId(e.target.value)}
-            className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
-          >
-            <option value="">Select patient...</option>
-            {patients.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.patient_code} — {p.full_name}
-              </option>
-            ))}
-          </select>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {canReport && (
+            <button
+              type="button"
+              disabled={reportBusy || (!isPatient && !patientId)}
+              onClick={handleCareReportPdf}
+              className="rounded-xl bg-teal-500 px-4 py-2.5 text-sm font-medium text-slate-950 hover:bg-teal-400 disabled:opacity-50"
+            >
+              {reportBusy ? t('loading') : t('downloadCareReport')}
+            </button>
+          )}
+          {!isPatient && (
+            <select
+              value={patientId}
+              onChange={(e) => setPatientId(e.target.value)}
+              className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+            >
+              <option value="">Select patient...</option>
+              {patients.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.patient_code} - {p.full_name}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
       </div>
 
       {error && <p className="text-sm text-red-400">{error}</p>}
-      {loading && <p className="text-slate-400">Loading journey…</p>}
+      {loading && <p className="text-slate-400">Loading journey...</p>}
 
       {!loading && data && (
         <>
+          <CareProgressBar patientId={isPatient ? undefined : patientId} />
+
           <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
             <p className="font-mono text-sm text-teal-300">{data.patient?.patient_code}</p>
             <h2 className="mt-1 text-xl font-semibold">{data.patient?.full_name}</h2>

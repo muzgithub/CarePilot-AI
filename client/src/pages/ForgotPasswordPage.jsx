@@ -22,6 +22,9 @@ export default function ForgotPasswordPage() {
       if (res?.data?.debug_reset_token) {
         setDebugToken(res.data.debug_reset_token)
       }
+      if (res?.data?.debug_reset_url) {
+        setMessage((m) => `${m} Link: ${res.data.debug_reset_url}`)
+      }
     } catch (err) {
       setError(err?.response?.data?.message || err.message || 'Request failed')
     } finally {
@@ -33,7 +36,9 @@ export default function ForgotPasswordPage() {
     <main className="cp-shell flex items-center justify-center p-6">
       <div className="cp-card w-full max-w-md space-y-4 p-8">
         <h1 className="text-2xl font-semibold">Forgot password</h1>
-        <p style={{ color: 'var(--cp-muted)' }}>Mock email reset for local testing</p>
+        <p style={{ color: 'var(--cp-muted)' }}>
+          We email a secure reset link (SMTP when configured)
+        </p>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <label className="block text-sm">
@@ -83,7 +88,7 @@ export default function ForgotPasswordPage() {
           )}
 
           <button type="submit" disabled={submitting} className="cp-btn cp-btn-primary w-full py-3">
-            {submitting ? 'Sending…' : 'Send reset link'}
+            {submitting ? 'Sending...' : 'Send reset link'}
           </button>
         </form>
 

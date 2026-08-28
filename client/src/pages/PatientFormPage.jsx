@@ -234,24 +234,6 @@ export default function PatientFormPage() {
           {saving ? 'Saving...' : isNew ? 'Create patient' : 'Save changes'}
         </button>
       </form>
-
-      <style>{`
-        .field-input {
-          margin-top: 0.25rem;
-          width: 100%;
-          border-radius: 0.5rem;
-          border: 1px solid rgb(51 65 85);
-          background: rgb(2 6 23);
-          padding: 0.5rem 0.75rem;
-          outline: none;
-        }
-        .field-input:focus {
-          border-color: rgb(20 184 166);
-        }
-        .field-input:disabled {
-          opacity: 0.6;
-        }
-      `}</style>
     </main>
   )
 }

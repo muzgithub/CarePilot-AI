@@ -179,7 +179,7 @@ export default function AppointmentBookPage() {
         </div>
       )}
       {message && (
-        <div className="rounded-xl border border-teal-500/40 bg-teal-500/10 px-4 py-3 text-sm text-teal-100">
+        <div className="cp-teal-surface rounded-xl px-4 py-3 text-sm">
           {message}
         </div>
       )}
@@ -243,7 +243,7 @@ export default function AppointmentBookPage() {
 
         <div className="space-y-2">
           <p className="text-sm text-slate-400">Available slots</p>
-          {loadingSlots && <p className="text-xs text-slate-500">Loading slots…</p>}
+          {loadingSlots && <p className="text-xs text-slate-500">Loading slots...</p>}
           {!loadingSlots && doctorId && availableSlots.length === 0 && (
             <p className="text-xs text-slate-500">No open slots for this date.</p>
           )}
@@ -280,7 +280,7 @@ export default function AppointmentBookPage() {
           disabled={booking || !patientId || !doctorId || !selectedSlot}
           className="rounded-xl bg-teal-500 px-5 py-2.5 text-sm font-medium text-slate-950 disabled:opacity-50"
         >
-          {booking ? 'Booking…' : 'Confirm booking'}
+          {booking ? 'Booking...' : 'Confirm booking'}
         </button>
       </form>
     </main>

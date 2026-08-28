@@ -139,7 +139,7 @@ export default function DoctorsPage() {
                       <span
                         className={`rounded px-2 py-0.5 text-xs ${
                           d.is_active
-                            ? 'bg-teal-500/15 text-teal-300'
+                            ? 'cp-teal-chip'
                             : 'bg-slate-700 text-slate-300'
                         }`}
                       >

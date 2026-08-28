@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import {
   fetchDoctorDashboard,
   fetchDoctorPatientWorkspace,
@@ -7,7 +7,10 @@ import {
   regenerateDoctorBriefing,
 } from '../api/client'
 import VisitAttendanceModal from '../components/VisitAttendanceModal'
+import SuggestDoctorModal from '../components/SuggestDoctorModal'
+import PageNextStep from '../components/PageNextStep'
 import { useAuth } from '../context/AuthContext'
+import { useLanguage } from '../context/LanguageContext'
 
 function formatWhen(value) {
   try {
@@ -22,6 +25,8 @@ function formatWhen(value) {
 
 export default function DoctorDashboardPage() {
   const { user } = useAuth()
+  const { t } = useLanguage()
+  const navigate = useNavigate()
   const [overview, setOverview] = useState(null)
   const [workspace, setWorkspace] = useState(null)
   const [selectedPatientId, setSelectedPatientId] = useState(null)
@@ -30,6 +35,8 @@ export default function DoctorDashboardPage() {
   const [loadingWorkspace, setLoadingWorkspace] = useState(false)
   const [attendAppt, setAttendAppt] = useState(null)
   const [briefingBusy, setBriefingBusy] = useState(false)
+  const [suggestOpen, setSuggestOpen] = useState(false)
+  const briefingAutoFor = useRef(null)
 
   useEffect(() => {
     let active = true
@@ -39,6 +46,15 @@ export default function DoctorDashboardPage() {
         if (!active) return
         setOverview(res?.data ?? null)
         setError('')
+        try {
+          const remembered = sessionStorage.getItem('cp_doctor_selected_patient')
+          if (remembered) {
+            setSelectedPatientId(remembered)
+            sessionStorage.removeItem('cp_doctor_selected_patient')
+          }
+        } catch {
+          /* ignore */
+        }
       })
       .catch((err) => {
         if (active) {
@@ -80,6 +96,55 @@ export default function DoctorDashboardPage() {
       active = false
     }
   }, [selectedPatientId])
+
+  useEffect(() => {
+    if (selectedPatientId || !overview) return
+    const today = overview.today_appointments || []
+    const upcoming = overview.upcoming_appointments || []
+    const all = [...today, ...upcoming]
+    const nextScheduled =
+      today.find((a) => a.status === 'scheduled') ||
+      all.find((a) => a.status === 'scheduled') ||
+      all[0]
+    if (nextScheduled?.patient_id) {
+      setSelectedPatientId(nextScheduled.patient_id)
+    }
+  }, [overview, selectedPatientId])
+
+  const guidedAction = useMemo(() => {
+    if (!workspace) return null
+    const scheduled = (workspace.appointments || []).find((a) => a.status === 'scheduled')
+    const draftRx = (workspace.prescriptions || []).find((rx) => rx.status === 'draft')
+    const hasIssued = (workspace.prescriptions || []).some((rx) => rx.status === 'issued')
+    const completedVisit = (workspace.appointments || []).find((a) => a.status === 'completed')
+
+    if (draftRx) {
+      return {
+        title: 'Issue draft prescription',
+        hint: 'Finish and issue — medicine reminders auto-create',
+        to: `/app/prescriptions/${draftRx.id}`,
+        icon: '💊',
+      }
+    }
+    if (scheduled) {
+      return {
+        title: `Next: ${scheduled.patient_name || workspace.patient.full_name}`,
+        hint: 'Mark visit attended, then continue to Rx',
+        action: 'attend',
+        appt: scheduled,
+        icon: '🏥',
+      }
+    }
+    if (completedVisit && !hasIssued) {
+      return {
+        title: 'Issue prescription',
+        hint: 'Visit completed — create and issue medicines',
+        to: `/app/prescriptions/new?patient_id=${workspace.patient.id}&from=visit`,
+        icon: '💊',
+      }
+    }
+    return null
+  }, [workspace])
 
   const schedule = useMemo(() => {
     const today = overview?.today_appointments || []
@@ -123,8 +188,23 @@ export default function DoctorDashboardPage() {
     }
   }
 
+  useEffect(() => {
+    if (!workspace?.patient?.id || briefingBusy) return
+    if (user?.role !== 'doctor') return
+    const pid = workspace.patient.id
+    if (briefingAutoFor.current === pid) return
+    const src = workspace.ai_summary?.source
+    if (src && src !== 'rules') {
+      briefingAutoFor.current = pid
+      return
+    }
+    briefingAutoFor.current = pid
+    refreshBriefing()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workspace?.patient?.id, user?.role])
+
   if (loading) {
-    return <main className="mx-auto max-w-6xl px-6 py-10 text-slate-400">Loading desk…</main>
+    return <main className="mx-auto max-w-6xl px-6 py-10 text-slate-400">Loading desk...</main>
   }
 
   return (
@@ -147,6 +227,36 @@ export default function DoctorDashboardPage() {
       )}
 
       {error && <p className="text-sm text-red-400">{error}</p>}
+
+      <PageNextStep variant="inline" showSecondary={false} />
+
+      {guidedAction && (
+        <section className="cp-guided-action-strip">
+          <div>
+            <p className="text-sm font-semibold text-teal-300">
+              {guidedAction.icon} {guidedAction.title}
+            </p>
+            <p className="text-xs text-slate-400">{guidedAction.hint}</p>
+          </div>
+          {guidedAction.to && (
+            <Link
+              to={guidedAction.to}
+              className="rounded-lg bg-teal-500 px-4 py-2 text-sm font-medium text-slate-950 hover:bg-teal-400"
+            >
+              Continue →
+            </Link>
+          )}
+          {guidedAction.action === 'attend' && guidedAction.appt && (
+            <button
+              type="button"
+              onClick={() => setAttendAppt(guidedAction.appt)}
+              className="rounded-lg bg-teal-500 px-4 py-2 text-sm font-medium text-slate-950 hover:bg-teal-400"
+            >
+              Patient attended →
+            </button>
+          )}
+        </section>
+      )}
 
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {(overview?.stats || []).map((stat) => (
@@ -241,8 +351,8 @@ export default function DoctorDashboardPage() {
         <section className="space-y-6">
           {!selectedPatientId && (
             <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 text-sm text-slate-500">
-              Select a patient from the schedule or assigned list to open AI summary, reports, and
-              prescription panels.
+              Select a patient from the schedule or assigned list to view symptoms, intake details,
+              AI briefing, and care actions.
             </div>
           )}
 
@@ -254,22 +364,167 @@ export default function DoctorDashboardPage() {
 
           {workspace && !loadingWorkspace && (
             <>
-              <article className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6">
+              <article className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 space-y-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <h2 className="text-lg font-medium">{workspace.patient.full_name}</h2>
                     <p className="text-sm text-slate-400">
-                      {workspace.patient.patient_code} · {workspace.patient.blood_group || 'blood n/a'}
+                      {workspace.patient.patient_code}
+                      {workspace.patient.blood_group
+                        ? ` · Blood ${workspace.patient.blood_group}`
+                        : ''}
+                      {workspace.patient.gender ? ` · ${workspace.patient.gender}` : ''}
                     </p>
                   </div>
-                  <Link
-                    to={`/app/patients/${workspace.patient.id}`}
-                    className="text-sm text-teal-400 hover:underline"
-                  >
-                    Open patient record →
-                  </Link>
+                  <div className="flex flex-wrap gap-3 text-sm">
+                    <button
+                      type="button"
+                      onClick={() => setSuggestOpen(true)}
+                      className="rounded-lg bg-teal-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-teal-400"
+                    >
+                      {t('suggestDoctor')}
+                    </button>
+                    <Link
+                      to={`/app/patients/${workspace.patient.id}`}
+                      className="text-teal-400 hover:underline"
+                    >
+                      Full patient record →
+                    </Link>
+                    <Link
+                      to={`/app/health-interviews?patient_id=${workspace.patient.id}`}
+                      className="text-teal-400 hover:underline"
+                    >
+                      All symptom forms →
+                    </Link>
+                  </div>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2 text-sm">
+                  <Detail label="Phone" value={workspace.patient.phone || '-'} />
+                  <Detail label="Email" value={workspace.patient.email || '-'} />
+                  <Detail label="Date of birth" value={workspace.patient.date_of_birth || '-'} />
+                  <Detail label="Address" value={workspace.patient.address || '-'} />
+                  <Detail label="Allergies" value={workspace.patient.allergies || 'None reported'} />
+                  <Detail
+                    label="Medical history"
+                    value={workspace.patient.medical_history || 'None reported'}
+                  />
                 </div>
               </article>
+
+              <article className="rounded-2xl border border-teal-500/40 bg-teal-500/5 p-6 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-sm font-semibold uppercase tracking-wide text-teal-300">
+                    Latest symptoms & intake
+                  </h2>
+                  {workspace.latest_interview?.id && (
+                    <Link
+                      to={`/app/health-interviews/${workspace.latest_interview.id}`}
+                      className="rounded-lg bg-teal-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-teal-400"
+                    >
+                      Open full form →
+                    </Link>
+                  )}
+                </div>
+                {!workspace.latest_interview && (
+                  <p className="text-sm text-slate-500">No symptom form submitted yet.</p>
+                )}
+                {workspace.latest_interview && (
+                  <>
+                    <div className="rounded-xl border border-slate-800 bg-slate-950/50 p-4">
+                      <p className="text-xs uppercase tracking-wide text-slate-500">Symptoms</p>
+                      <p className="mt-2 text-base leading-relaxed text-slate-100">
+                        {workspace.latest_interview.symptoms}
+                      </p>
+                      <p className="mt-2 text-xs text-slate-500">
+                        Duration: {workspace.latest_interview.symptom_duration || '-'}
+                        {workspace.latest_interview.created_at
+                          ? ` · ${formatWhen(workspace.latest_interview.created_at)}`
+                          : ''}
+                        {workspace.latest_interview.status
+                          ? ` · ${workspace.latest_interview.status}`
+                          : ''}
+                      </p>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2 text-sm">
+                      <Detail
+                        label="Allergies (intake)"
+                        value={workspace.latest_interview.allergies || '-'}
+                      />
+                      <Detail
+                        label="Current medicines"
+                        value={workspace.latest_interview.current_medicines || '-'}
+                      />
+                      <Detail
+                        label="Medical history (intake)"
+                        value={workspace.latest_interview.medical_history || '-'}
+                      />
+                      <Detail
+                        label="Stress"
+                        value={workspace.latest_interview.stress_level || '-'}
+                      />
+                      <Detail label="Diet" value={workspace.latest_interview.diet || '-'} />
+                      <Detail label="Exercise" value={workspace.latest_interview.exercise || '-'} />
+                      <Detail
+                        label="Sleep"
+                        value={
+                          workspace.latest_interview.sleep_hours != null
+                            ? `${workspace.latest_interview.sleep_hours} h`
+                            : '-'
+                        }
+                      />
+                      <Detail
+                        label="Water"
+                        value={
+                          workspace.latest_interview.water_intake_liters != null
+                            ? `${workspace.latest_interview.water_intake_liters} L`
+                            : '-'
+                        }
+                      />
+                      <Detail label="Smoking" value={workspace.latest_interview.smoking || '-'} />
+                      <Detail label="Alcohol" value={workspace.latest_interview.alcohol || '-'} />
+                    </div>
+                    {workspace.lifestyle_analysis && (
+                      <div className="rounded-xl border border-slate-800 bg-slate-950/40 px-4 py-3 text-sm">
+                        <p className="text-teal-300">
+                          Lifestyle score: {workspace.lifestyle_analysis.overall_score}/100 ·{' '}
+                          {String(workspace.lifestyle_analysis.overall_band || '').replace(
+                            '_',
+                            ' ',
+                          )}
+                          {workspace.lifestyle_analysis.source
+                            ? ` · ${workspace.lifestyle_analysis.source}`
+                            : ''}
+                        </p>
+                        {workspace.lifestyle_analysis.summary_text && (
+                          <p className="mt-2 text-slate-400 line-clamp-3">
+                            {workspace.lifestyle_analysis.summary_text}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </>
+                )}
+              </article>
+
+              {(workspace.recent_interviews || []).length > 1 && (
+                <article className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 space-y-3">
+                  <h2 className="text-sm font-medium text-slate-300">Earlier symptom forms</h2>
+                  <div className="space-y-2">
+                    {workspace.recent_interviews.slice(1).map((iv) => (
+                      <Link
+                        key={iv.id}
+                        to={`/app/health-interviews/${iv.id}`}
+                        className="block rounded-xl border border-slate-800 bg-slate-950/50 px-4 py-3 hover:border-teal-500/40"
+                      >
+                        <p className="text-sm text-slate-200 line-clamp-2">{iv.symptoms}</p>
+                        <p className="mt-1 text-xs text-slate-500">
+                          {iv.symptom_duration || '-'} · {formatWhen(iv.created_at)}
+                        </p>
+                      </Link>
+                    ))}
+                  </div>
+                </article>
+              )}
 
               <article className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -280,7 +535,7 @@ export default function DoctorDashboardPage() {
                     disabled={briefingBusy}
                     className="rounded-lg border border-teal-500/40 px-3 py-1.5 text-xs text-teal-200 hover:bg-teal-500/10 disabled:opacity-60"
                   >
-                    {briefingBusy ? 'Generating…' : 'Refresh with Gemini'}
+                    {briefingBusy ? 'Generating...' : 'Refresh with Gemini'}
                   </button>
                 </div>
                 <p className="text-xs uppercase tracking-wide text-teal-400">
@@ -292,7 +547,7 @@ export default function DoctorDashboardPage() {
                 </p>
                 <ul className="space-y-1 text-sm text-slate-400">
                   {workspace.ai_summary.bullets.map((b, idx) => (
-                    <li key={idx}>• {b}</li>
+                    <li key={idx}>- {b}</li>
                   ))}
                 </ul>
                 {workspace.specialist_recommendation && (
@@ -303,6 +558,11 @@ export default function DoctorDashboardPage() {
                     <p className="mt-1 text-slate-400">
                       Priority: {workspace.specialist_recommendation.priority}
                     </p>
+                    {workspace.specialist_recommendation.reason && (
+                      <p className="mt-2 text-slate-400">
+                        {workspace.specialist_recommendation.reason}
+                      </p>
+                    )}
                   </div>
                 )}
                 <p className="text-xs text-amber-200/90">{workspace.ai_summary.disclaimer}</p>
@@ -313,10 +573,14 @@ export default function DoctorDashboardPage() {
                   <div className="flex items-center justify-between gap-2">
                     <h2 className="text-sm font-medium text-slate-300">Reports</h2>
                     <Link to="/app/reports" className="text-xs text-teal-400 hover:underline">
-                      Upload →
+                      {t('uploadLab')} →
                     </Link>
                   </div>
-                  <p className="mt-2 text-xs text-slate-500">Patient uploads</p>
+                  <p className="mt-2 text-xs text-slate-500">
+                    {workspace.prior_reports_unlocked
+                      ? t('priorReportsUnlocked')
+                      : t('priorReportsLocked')}
+                  </p>
                   <div className="mt-4 space-y-3">
                     {(workspace.reports || []).length === 0 && (
                       <p className="text-sm text-slate-500">No reports uploaded yet.</p>
@@ -370,9 +634,39 @@ export default function DoctorDashboardPage() {
         <VisitAttendanceModal
           appointment={attendAppt}
           onClose={() => setAttendAppt(null)}
-          onSaved={() => refreshOverview()}
+          onSaved={(appt, opts) => {
+            refreshOverview()
+            if (opts?.continueToRx && appt?.patient_id) {
+              navigate(`/app/prescriptions/new?patient_id=${appt.patient_id}&from=visit`)
+            }
+          }}
+        />
+      )}
+
+      {suggestOpen && workspace?.patient && (
+        <SuggestDoctorModal
+          patient={workspace.patient}
+          sourceAppointment={(workspace.appointments || []).find((a) => a.status === 'completed')}
+          onClose={() => setSuggestOpen(false)}
+          onDone={() => {
+            refreshOverview()
+            if (selectedPatientId) {
+              fetchDoctorPatientWorkspace(selectedPatientId).then((res) =>
+                setWorkspace(res?.data ?? null),
+              )
+            }
+          }}
         />
       )}
     </main>
+  )
+}
+
+function Detail({ label, value }) {
+  return (
+    <div className="rounded-lg border border-slate-800/80 bg-slate-950/40 px-3 py-2">
+      <p className="text-[11px] uppercase tracking-wide text-slate-500">{label}</p>
+      <p className="mt-1 text-slate-200 whitespace-pre-wrap">{value}</p>
+    </div>
   )
 }

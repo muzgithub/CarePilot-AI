@@ -95,7 +95,7 @@ export default function ResetPasswordPage() {
           )}
 
           <button type="submit" disabled={submitting} className="cp-btn cp-btn-primary w-full py-3">
-            {submitting ? 'Updating…' : 'Update password'}
+            {submitting ? 'Updating...' : 'Update password'}
           </button>
         </form>
 
