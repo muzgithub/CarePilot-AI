@@ -38,6 +38,8 @@ export const env = {
   port: Number(process.env.PORT || 5000),
   nodeEnv,
   isProd,
+  /** Demo (@carepilot.local) accounts are read-only unless DEMO_READ_ONLY=false (used in CI parity QA). */
+  demoReadOnly: process.env.DEMO_READ_ONLY !== 'false',
   appDebug: isProd ? process.env.APP_DEBUG === 'true' : process.env.APP_DEBUG !== 'false',
   serveClient: process.env.SERVE_CLIENT === 'true',
   mongoUri,

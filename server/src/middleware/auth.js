@@ -1,4 +1,5 @@
 import { User } from '../models/User.js'
+import { env } from '../config/env.js'
 import { error } from '../utils/response.js'
 import { verifyToken } from '../utils/jwt.js'
 
@@ -48,7 +49,12 @@ export async function authenticate(req, res, next) {
     req.user = user
     req.token = token
 
-    if (isDemoUser(user) && WRITE_METHODS.has(req.method) && !isAllowedDemoWrite(req)) {
+    if (
+      env.demoReadOnly &&
+      isDemoUser(user) &&
+      WRITE_METHODS.has(req.method) &&
+      !isAllowedDemoWrite(req)
+    ) {
       return error(
         res,
         'Demo mode is read-only. Sign in with a real account to create, edit, or delete data.',
