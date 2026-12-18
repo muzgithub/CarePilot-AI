@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import AppPageShell from '../components/AppPageShell'
 import {
   createPrescription,
   explainPrescription,
@@ -284,7 +285,11 @@ export default function PrescriptionFormPage() {
   }
 
   if (loading) {
-    return <main className="mx-auto max-w-3xl px-6 py-10 text-slate-400">{t('loading')}</main>
+    return (
+      <AppPageShell title={isNew ? 'New prescription' : 'Prescription'}>
+        <p style={{ color: 'var(--cp-muted)' }}>{t('loading')}</p>
+      </AppPageShell>
+    )
   }
 
   const readOnly =
@@ -294,47 +299,66 @@ export default function PrescriptionFormPage() {
   const explanation = meta?.explanation
 
   return (
-    <main className="mx-auto max-w-3xl px-6 py-8 space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold">
-          {isNew ? 'New prescription' : meta?.prescription_number || 'Prescription'}
-        </h1>
-        <Link to="/app/prescriptions" className="mt-2 inline-block text-sm text-teal-400 hover:underline">
-          ← Back
-        </Link>
-      </div>
-
+    <AppPageShell
+      title={isNew ? 'New prescription' : meta?.prescription_number || 'Prescription'}
+      subtitle={
+        meta
+          ? `${meta.patient_name} · ${meta.doctor_name}${meta.extraction_source && meta.extraction_source !== 'none' ? ` · OCR: ${meta.extraction_source}` : ''}`
+          : 'Create a digital prescription from pharmacy stock or upload a scanned prescription'
+      }
+      actions={
+        <div className="flex flex-wrap items-center gap-2">
+          {meta?.status ? <span className="cp-badge">{meta.status}</span> : null}
+          <Link to="/app/prescriptions" className="cp-btn">
+            ← Back to medicines
+          </Link>
+        </div>
+      }
+    >
       {fromVisit && isNew && (
-        <div className="rounded-xl border border-teal-600/40 bg-teal-950/30 px-4 py-3 text-sm text-teal-100">
-          <p className="font-semibold text-teal-300">Guided path · Complete visit → Issue Rx</p>
-          <p className="mt-1 text-teal-100/80">
-            Step 2 of 2: add medicines from stock, save, then press <strong>Issue</strong> so Pharmacy
-            can give medicines.
+        <div
+          className="cp-card p-4 text-sm"
+          style={{
+            borderColor: 'var(--cp-accent)',
+            background: 'var(--cp-surface-2)',
+          }}
+        >
+          <p className="font-semibold" style={{ color: 'var(--cp-accent)' }}>
+            Guided path · Complete visit → Issue Rx
           </p>
-          <p className="mt-1 text-xs text-teal-200/60">Patient is pre-selected from the completed visit.</p>
+          <p className="mt-1" style={{ color: 'var(--cp-text)' }}>
+            Step 2 of 2: add medicines from stock, save, then press <strong>Issue prescription</strong> so
+            Pharmacy can dispense medicines.
+          </p>
+          <p className="mt-1 text-xs" style={{ color: 'var(--cp-muted)' }}>
+            Patient is pre-selected from the completed visit.
+          </p>
         </div>
       )}
 
       {isNew && canScan && (
-        <form
-          onSubmit={handleScanUpload}
-          className="space-y-3 rounded-2xl border border-teal-900/40 bg-teal-950/20 p-5"
-        >
-          <h2 className="text-sm font-semibold text-teal-200">{t('uploadScanRx')}</h2>
-          <p className="text-xs text-slate-400">
-            OCR chain: Gemini vision → Groq vision → local Tesseract. Supports images
-            (JPG/PNG/WebP/GIF/BMP/TIFF), PDF, and documents (TXT/DOC/DOCX).
-          </p>
-          <div className="grid gap-3 sm:grid-cols-2">
+        <form onSubmit={handleScanUpload} className="cp-card cp-erp-form-card space-y-4 p-5">
+          <div>
+            <h2 className="text-base font-semibold" style={{ color: 'var(--cp-text)' }}>
+              {t('uploadScanRx')}
+            </h2>
+            <p className="mt-1 text-xs" style={{ color: 'var(--cp-muted)' }}>
+              Supports images (JPG/PNG/WebP/GIF/BMP/TIFF), PDF, and documents (TXT/DOC/DOCX). OCR
+              extracts medicines into a draft automatically.
+            </p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
             <label className="block text-sm">
-              Patient
+              <span className="mb-1 block font-medium" style={{ color: 'var(--cp-text)' }}>
+                Patient
+              </span>
               <select
                 required
                 value={patientId}
                 onChange={(e) => setPatientId(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2"
+                className="field field-input w-full"
               >
-                <option value="">Select...</option>
+                <option value="">Select patient...</option>
                 {patients.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.patient_code} - {p.full_name}
@@ -344,11 +368,13 @@ export default function PrescriptionFormPage() {
             </label>
             {!isDoctor && (
               <label className="block text-sm">
-                Doctor
+                <span className="mb-1 block font-medium" style={{ color: 'var(--cp-text)' }}>
+                  Doctor
+                </span>
                 <select
                   value={doctorId}
                   onChange={(e) => setDoctorId(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2"
+                  className="field field-input w-full"
                 >
                   <option value="">Use assignment</option>
                   {doctors.map((d) => (
@@ -361,97 +387,117 @@ export default function PrescriptionFormPage() {
             )}
           </div>
           <label className="block text-sm">
-            Prescription file
+            <span className="mb-1 block font-medium" style={{ color: 'var(--cp-text)' }}>
+              Prescription file
+            </span>
             <input
               type="file"
               required
               accept=".pdf,.jpg,.jpeg,.png,.webp,.gif,.bmp,.tif,.tiff,.txt,.md,.doc,.docx,.rtf,.odt,image/*,application/pdf"
               onChange={(e) => setScanFile(e.target.files?.[0] || null)}
-              className="mt-1 block w-full text-sm text-slate-400"
+              className="field field-input block w-full text-sm"
             />
           </label>
-          <button
-            type="submit"
-            disabled={scanBusy}
-            className="rounded-lg bg-teal-500 px-4 py-2 text-sm font-medium text-slate-950 hover:bg-teal-400 disabled:opacity-60"
-          >
-            {scanBusy ? t('loading') : t('uploadScanRx')}
-          </button>
-          <p className="text-xs text-slate-500">Or fill the structured form below.</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="submit" disabled={scanBusy} className="cp-btn cp-btn-primary">
+              {scanBusy ? t('loading') : t('uploadScanRx')}
+            </button>
+            <span className="text-xs" style={{ color: 'var(--cp-muted)' }}>
+              Or fill the structured form below.
+            </span>
+          </div>
         </form>
       )}
 
-      {message && <p className="text-sm text-teal-300">{message}</p>}
-
-      {meta && (
-        <p className="text-sm text-slate-400">
-          Status: <span className="text-teal-300">{meta.status}</span> · {meta.patient_name} ·{' '}
-          {meta.doctor_name}
-          {meta.extraction_source && meta.extraction_source !== 'none' ? (
-            <> · OCR: {meta.extraction_source}</>
-          ) : null}
-        </p>
+      {message && (
+        <div
+          className="cp-alert text-sm"
+          style={{
+            borderColor: 'var(--cp-accent)',
+            background: 'var(--cp-surface-2)',
+            color: 'var(--cp-text)',
+          }}
+        >
+          {message}
+        </div>
       )}
 
       {meta?.source === 'scan' &&
         (!meta.extraction_source || meta.extraction_source === 'none') && (
-          <div className="rounded-xl border border-amber-600/50 bg-amber-950/30 px-4 py-3 text-sm text-amber-100">
-            <p className="font-semibold text-amber-300">OCR could not read this scan</p>
-            <p className="mt-1 text-amber-100/90">
-              Gemini and Groq vision could not read this scan. Local Tesseract also failed — add
-              medicines manually below, or re-upload a sharper, well-lit photo (JPG/PNG).
+          <div
+            className="cp-alert text-sm"
+            style={{
+              borderColor: 'var(--cp-warn-border)',
+              background: 'var(--cp-warn-bg)',
+              color: 'var(--cp-warn-text)',
+            }}
+          >
+            <p className="font-semibold">OCR could not read this scan</p>
+            <p className="mt-1">
+              Add medicines manually below, or re-upload a sharper, well-lit photo (JPG/PNG).
             </p>
           </div>
         )}
 
-      {meta?.source === 'scan' && meta.extraction_source === 'groq' && (
-        <div className="rounded-xl border border-emerald-600/40 bg-emerald-950/30 px-4 py-3 text-sm text-emerald-100">
-          <p className="font-semibold text-emerald-300">Groq vision OCR used</p>
-          <p className="mt-1 text-emerald-100/80">
-            Gemini was unavailable — Groq read the scan. Review medicine lines below before issuing.
-          </p>
-        </div>
-      )}
-
-      {meta?.source === 'scan' && meta.extraction_source === 'gemini' && (
-        <div className="rounded-xl border border-violet-600/40 bg-violet-950/30 px-4 py-3 text-sm text-violet-100">
-          <p className="font-semibold text-violet-300">Gemini vision OCR used</p>
-          <p className="mt-1 text-violet-100/80">Review extracted medicines below before issuing.</p>
-        </div>
-      )}
-
-      {meta?.source === 'scan' && meta.extraction_source === 'local' && (
-        <div className="rounded-xl border border-teal-600/40 bg-teal-950/30 px-4 py-3 text-sm text-teal-100">
-          <p className="font-semibold text-teal-300">Local OCR used (Tesseract)</p>
-          <p className="mt-1 text-teal-100/80">
-            Extracted via on-device OCR — review medicine lines below before issuing.
-          </p>
-        </div>
-      )}
+      {meta?.source === 'scan' &&
+        meta.extraction_source &&
+        meta.extraction_source !== 'none' && (
+          <div
+            className="cp-alert text-sm"
+            style={{
+              borderColor: 'var(--cp-accent)',
+              background: 'var(--cp-surface-2)',
+              color: 'var(--cp-text)',
+            }}
+          >
+            <p className="font-semibold" style={{ color: 'var(--cp-accent)' }}>
+              OCR used: {meta.extraction_source}
+            </p>
+            <p className="mt-1" style={{ color: 'var(--cp-muted)' }}>
+              Review the extracted medicine lines below before issuing.
+            </p>
+          </div>
+        )}
 
       {meta?.extracted_text && meta.source === 'scan' && (
-        <details className="rounded-xl border border-slate-800 bg-slate-950/50 p-3 text-sm">
-          <summary className="cursor-pointer text-slate-400">View raw OCR text</summary>
-          <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap text-xs text-slate-500">
+        <details className="cp-card p-4 text-sm">
+          <summary className="cursor-pointer font-medium" style={{ color: 'var(--cp-muted)' }}>
+            View raw OCR text
+          </summary>
+          <pre
+            className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap text-xs"
+            style={{ color: 'var(--cp-muted)' }}
+          >
             {meta.extracted_text}
           </pre>
         </details>
       )}
 
       {(meta?.unavailable_items || []).length > 0 && (
-        <section className="rounded-2xl border border-amber-700/40 bg-amber-950/20 p-4 space-y-2">
-          <h2 className="text-sm font-semibold text-amber-300">
+        <section
+          className="cp-card space-y-2 p-4"
+          style={{
+            borderColor: 'var(--cp-warn-border)',
+            background: 'var(--cp-warn-bg)',
+            color: 'var(--cp-warn-text)',
+          }}
+        >
+          <h2 className="text-sm font-semibold">
             Unavailable medicines ({meta.unavailable_items.length})
           </h2>
-          <p className="text-xs text-amber-100/80">
+          <p className="text-xs">
             These were read from the scan but are not in pharmacy inventory. Request stock or choose
             alternatives before issuing.
           </p>
           <ul className="space-y-2 text-sm">
             {meta.unavailable_items.map((item, i) => (
-              <li key={i} className="rounded-lg border border-amber-800/40 bg-amber-950/30 px-3 py-2">
-                <span className="font-medium text-amber-100">{item.medicine_name}</span>
-                <span className="text-xs text-amber-200/70">
+              <li
+                key={i}
+                className="rounded-lg border px-3 py-2"
+                style={{ borderColor: 'var(--cp-warn-border)' }}
+              >
+                <span className="font-medium">{item.medicine_name}</span>
+                <span className="text-xs opacity-80">
                   {' '}
                   · {item.dosage} · {item.frequency} · {item.reason}
                 </span>
@@ -462,24 +508,26 @@ export default function PrescriptionFormPage() {
       )}
 
       {!isNew && (
-        <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 space-y-3">
+        <section className="cp-card cp-erp-form-card space-y-3 p-5">
           <div>
-            <h2 className="text-lg font-medium text-slate-100">Voice prescription</h2>
-            <p className="mt-1 text-sm text-slate-400">
+            <h2 className="text-base font-semibold" style={{ color: 'var(--cp-text)' }}>
+              Voice prescription
+            </h2>
+            <p className="mt-1 text-sm" style={{ color: 'var(--cp-muted)' }}>
               Browser speech synthesis reads medicines and the AI explanation aloud.
             </p>
           </div>
           {!speechOk && (
-            <p className="text-sm text-amber-200/90">
+            <p className="text-sm" style={{ color: 'var(--cp-warn-text)' }}>
               Speech synthesis is not available in this browser. Try Chrome or Edge.
             </p>
           )}
-          <div className="flex flex-wrap gap-3">
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
               disabled={!speechOk || speaking}
               onClick={() => handleSpeak('prescription')}
-              className="rounded-lg bg-teal-500 px-4 py-2.5 text-sm font-medium text-slate-950 hover:bg-teal-400 disabled:opacity-60"
+              className="cp-btn cp-btn-primary"
             >
               {speaking ? 'Speaking...' : 'Play prescription'}
             </button>
@@ -487,7 +535,7 @@ export default function PrescriptionFormPage() {
               type="button"
               disabled={!speechOk || speaking || !explanation}
               onClick={() => handleSpeak('explanation')}
-              className="rounded-lg border border-teal-500/40 px-4 py-2.5 text-sm text-teal-300 hover:bg-teal-500/10 disabled:opacity-60"
+              className="cp-btn"
             >
               Play AI explanation
             </button>
@@ -495,25 +543,31 @@ export default function PrescriptionFormPage() {
               type="button"
               disabled={!speechOk || !speaking}
               onClick={handleStopSpeech}
-              className="rounded-lg border border-slate-600 px-4 py-2.5 text-sm text-slate-300 hover:bg-slate-800 disabled:opacity-60"
+              className="cp-btn"
             >
               Stop
             </button>
           </div>
-          {speechMessage && <p className="text-sm text-teal-300">{speechMessage}</p>}
+          {speechMessage && (
+            <p className="text-sm" style={{ color: 'var(--cp-accent)' }}>
+              {speechMessage}
+            </p>
+          )}
         </section>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900/70 p-6">
+      <form onSubmit={handleSubmit} className="cp-card cp-erp-form-card space-y-5 p-6">
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block text-sm">
-            <span className="text-slate-300">Patient</span>
+            <span className="mb-1 block font-medium" style={{ color: 'var(--cp-text)' }}>
+              Patient
+            </span>
             <select
               required
               disabled={!isNew || readOnly}
               value={patientId}
               onChange={(e) => setPatientId(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 disabled:opacity-60"
+              className="field field-input w-full disabled:opacity-60"
             >
               <option value="">Select patient...</option>
               {patients.map((p) => (
@@ -522,18 +576,24 @@ export default function PrescriptionFormPage() {
                 </option>
               ))}
             </select>
-            {errors.patient_id && <span className="text-xs text-red-400">{errors.patient_id}</span>}
+            {errors.patient_id && (
+              <span className="mt-1 block text-xs" style={{ color: 'var(--cp-danger)' }}>
+                {errors.patient_id}
+              </span>
+            )}
           </label>
 
           {!isDoctor && (
             <label className="block text-sm">
-              <span className="text-slate-300">Doctor</span>
+              <span className="mb-1 block font-medium" style={{ color: 'var(--cp-text)' }}>
+                Doctor
+              </span>
               <select
                 required={isNew}
                 disabled={!isNew || readOnly}
                 value={doctorId}
                 onChange={(e) => setDoctorId(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 disabled:opacity-60"
+                className="field field-input w-full disabled:opacity-60"
               >
                 <option value="">Select doctor...</option>
                 {doctors.map((d) => (
@@ -542,38 +602,51 @@ export default function PrescriptionFormPage() {
                   </option>
                 ))}
               </select>
-              {errors.doctor_id && <span className="text-xs text-red-400">{errors.doctor_id}</span>}
+              {errors.doctor_id && (
+                <span className="mt-1 block text-xs" style={{ color: 'var(--cp-danger)' }}>
+                  {errors.doctor_id}
+                </span>
+              )}
             </label>
           )}
         </div>
 
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-medium text-slate-300">Medicines</h2>
+            <h2 className="text-sm font-semibold" style={{ color: 'var(--cp-text)' }}>
+              Medicines
+            </h2>
             {!readOnly && (
-              <button
-                type="button"
-                onClick={addItem}
-                className="text-xs text-teal-400 hover:underline"
-              >
+              <button type="button" onClick={addItem} className="cp-btn text-xs">
                 + Add medicine
               </button>
             )}
           </div>
-          {errors.items && <p className="text-xs text-red-400">{errors.items}</p>}
+          {errors.items && (
+            <p className="text-xs" style={{ color: 'var(--cp-danger)' }}>
+              {errors.items}
+            </p>
+          )}
 
           {items.map((item, index) => (
             <div
               key={index}
-              className="space-y-3 rounded-xl border border-slate-800 bg-slate-950/40 p-4"
+              className="space-y-3 rounded-xl border p-4"
+              style={{
+                borderColor: 'var(--cp-border)',
+                background: 'var(--cp-surface-2)',
+              }}
             >
               <div className="flex items-center justify-between">
-                <p className="text-xs text-slate-500">Item {index + 1}</p>
+                <p className="text-xs font-semibold" style={{ color: 'var(--cp-muted)' }}>
+                  Medicine #{index + 1}
+                </p>
                 {!readOnly && items.length > 1 && (
                   <button
                     type="button"
                     onClick={() => removeItem(index)}
-                    className="text-xs text-red-400 hover:underline"
+                    className="text-xs font-medium hover:underline"
+                    style={{ color: 'var(--cp-danger)' }}
                   >
                     Remove
                   </button>
@@ -589,7 +662,7 @@ export default function PrescriptionFormPage() {
                     disabled={readOnly}
                     value={item.medicine_id || ''}
                     onChange={(e) => pickMedicine(index, e.target.value)}
-                    className="field"
+                    className="field field-input w-full"
                   >
                     <option value="">Select medicine</option>
                     {medicines.map((m) => (
@@ -606,7 +679,7 @@ export default function PrescriptionFormPage() {
                     disabled={readOnly}
                     value={item.dosage}
                     onChange={(e) => updateItem(index, 'dosage', e.target.value)}
-                    className="field"
+                    className="field field-input w-full"
                     placeholder="e.g. 500 mg"
                   />
                 </Field>
@@ -619,7 +692,7 @@ export default function PrescriptionFormPage() {
                     disabled={readOnly}
                     value={item.quantity ?? '1'}
                     onChange={(e) => updateItem(index, 'quantity', e.target.value)}
-                    className="field"
+                    className="field field-input w-full"
                   />
                 </Field>
                 <Field label="Frequency" error={errors[`items.${index}.frequency`]}>
@@ -628,7 +701,7 @@ export default function PrescriptionFormPage() {
                     disabled={readOnly}
                     value={item.frequency}
                     onChange={(e) => updateItem(index, 'frequency', e.target.value)}
-                    className="field"
+                    className="field field-input w-full"
                     placeholder="e.g. 1-0-1 after food"
                   />
                 </Field>
@@ -638,7 +711,7 @@ export default function PrescriptionFormPage() {
                     disabled={readOnly}
                     value={item.duration}
                     onChange={(e) => updateItem(index, 'duration', e.target.value)}
-                    className="field"
+                    className="field field-input w-full"
                     placeholder="e.g. 5 days"
                   />
                 </Field>
@@ -648,7 +721,7 @@ export default function PrescriptionFormPage() {
                   disabled={readOnly}
                   value={item.instructions}
                   onChange={(e) => updateItem(index, 'instructions', e.target.value)}
-                  className="field"
+                  className="field field-input w-full"
                   placeholder="e.g. Take with water"
                 />
               </Field>
@@ -657,35 +730,26 @@ export default function PrescriptionFormPage() {
         </div>
 
         <label className="block text-sm">
-          <span className="text-slate-300">Notes</span>
+          <span className="mb-1 block font-medium" style={{ color: 'var(--cp-text)' }}>
+            Notes
+          </span>
           <textarea
             disabled={readOnly}
             rows={2}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            className="field"
+            className="field field-input w-full"
           />
         </label>
 
-        {message && <p className="text-sm text-teal-300">{message}</p>}
-
         <div className="flex flex-wrap gap-3">
           {!readOnly && (
-            <button
-              type="submit"
-              disabled={saving}
-              className="rounded-lg bg-teal-500 px-4 py-2.5 text-sm font-medium text-slate-950 hover:bg-teal-400 disabled:opacity-60"
-            >
+            <button type="submit" disabled={saving} className="cp-btn cp-btn-primary">
               {saving ? 'Saving...' : isNew ? 'Create draft' : 'Save changes'}
             </button>
           )}
           {!isNew && meta?.status === 'draft' && (
-            <button
-              type="button"
-              disabled={saving}
-              onClick={handleIssue}
-              className="rounded-lg border border-teal-500/40 px-4 py-2.5 text-sm text-teal-300 hover:bg-teal-500/10 disabled:opacity-60"
-            >
+            <button type="button" disabled={saving} onClick={handleIssue} className="cp-btn">
               Issue prescription
             </button>
           )}
@@ -693,19 +757,21 @@ export default function PrescriptionFormPage() {
       </form>
 
       {!isNew && (
-        <section className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900/70 p-6">
+        <section className="cp-card cp-erp-form-card space-y-4 p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-lg font-medium text-slate-100">AI prescription explanation</h2>
-              <p className="mt-1 text-sm text-slate-400">
-                Purpose, dosage guidance, and precautions - not a diagnosis.
+              <h2 className="text-base font-semibold" style={{ color: 'var(--cp-text)' }}>
+                AI prescription explanation
+              </h2>
+              <p className="mt-1 text-sm" style={{ color: 'var(--cp-muted)' }}>
+                Purpose, dosage guidance, and precautions — not a diagnosis.
               </p>
             </div>
             <button
               type="button"
               disabled={explaining}
               onClick={handleExplain}
-              className="rounded-lg bg-teal-500 px-4 py-2.5 text-sm font-medium text-slate-950 hover:bg-teal-400 disabled:opacity-60"
+              className="cp-btn cp-btn-primary"
             >
               {explaining
                 ? 'Generating...'
@@ -716,58 +782,79 @@ export default function PrescriptionFormPage() {
           </div>
 
           {meta?.explanation_source && meta.explanation_source !== 'none' && (
-            <p className="text-xs text-slate-500">
+            <p className="text-xs" style={{ color: 'var(--cp-faint)' }}>
               Source: {meta.explanation_source}
               {meta.explanation_generated_at ? ` · ${meta.explanation_generated_at}` : ''}
             </p>
           )}
 
           {!explanation && (
-            <p className="text-sm text-slate-500">
+            <p className="text-sm" style={{ color: 'var(--cp-muted)' }}>
               No explanation yet. Generate one to see purpose, dosage, and precautions.
             </p>
           )}
 
           {explanation && (
             <div className="space-y-4">
-              <p className="text-sm leading-relaxed text-slate-200">{explanation.overview}</p>
+              <p className="text-sm leading-relaxed" style={{ color: 'var(--cp-text)' }}>
+                {explanation.overview}
+              </p>
               {(explanation.items || []).map((item, index) => (
                 <article
                   key={`${item.medicine_name}-${index}`}
-                  className="rounded-xl border border-slate-800 bg-slate-950/50 p-4 space-y-2"
+                  className="space-y-2 rounded-xl border p-4"
+                  style={{
+                    borderColor: 'var(--cp-border)',
+                    background: 'var(--cp-surface-2)',
+                  }}
                 >
-                  <h3 className="font-medium text-teal-300">{item.medicine_name}</h3>
-                  <p className="text-sm text-slate-300">
-                    <span className="text-slate-500">Purpose: </span>
+                  <h3 className="font-semibold" style={{ color: 'var(--cp-accent)' }}>
+                    {item.medicine_name}
+                  </h3>
+                  <p className="text-sm" style={{ color: 'var(--cp-text)' }}>
+                    <span style={{ color: 'var(--cp-muted)' }}>Purpose: </span>
                     {item.purpose}
                   </p>
-                  <p className="text-sm text-slate-300">
-                    <span className="text-slate-500">Dosage: </span>
+                  <p className="text-sm" style={{ color: 'var(--cp-text)' }}>
+                    <span style={{ color: 'var(--cp-muted)' }}>Dosage: </span>
                     {item.dosage_guidance}
                   </p>
-                  <p className="text-sm text-slate-300">
-                    <span className="text-slate-500">Precautions: </span>
+                  <p className="text-sm" style={{ color: 'var(--cp-text)' }}>
+                    <span style={{ color: 'var(--cp-muted)' }}>Precautions: </span>
                     {item.precautions}
                   </p>
                 </article>
               ))}
-              <p className="text-xs text-amber-200/90 border border-amber-500/20 rounded-lg px-3 py-2 bg-amber-500/5">
+              <p
+                className="cp-alert text-xs"
+                style={{
+                  borderColor: 'var(--cp-warn-border)',
+                  background: 'var(--cp-warn-bg)',
+                  color: 'var(--cp-warn-text)',
+                }}
+              >
                 {explanation.disclaimer || meta?.disclaimer}
               </p>
             </div>
           )}
         </section>
       )}
-    </main>
+    </AppPageShell>
   )
 }
 
 function Field({ label, error, children }) {
   return (
     <label className="block text-sm">
-      <span className="text-slate-300">{label}</span>
+      <span className="mb-1 block font-medium" style={{ color: 'var(--cp-text)' }}>
+        {label}
+      </span>
       {children}
-      {error && <span className="mt-1 block text-xs text-red-400">{error}</span>}
+      {error && (
+        <span className="mt-1 block text-xs" style={{ color: 'var(--cp-danger)' }}>
+          {error}
+        </span>
+      )}
     </label>
   )
 }
