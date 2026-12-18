@@ -25,6 +25,7 @@ export default function IntegrationPage() {
   const [status, setStatus] = useState(null)
   const [aiSmoke, setAiSmoke] = useState(null)
   const [aiLoading, setAiLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
   async function load() {

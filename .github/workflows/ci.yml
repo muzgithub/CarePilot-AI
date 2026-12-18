@@ -60,6 +60,7 @@ jobs:
           MONGODB_URI: mongodb://127.0.0.1:27017/carepilot-ci
           JWT_SECRET: ci-test-jwt-secret
           CLIENT_ORIGIN: http://localhost:5180
+          DEMO_READ_ONLY: 'false'
         run: |
           npm start &
           npx --yes wait-on http://127.0.0.1:5000/api/health --timeout 60000

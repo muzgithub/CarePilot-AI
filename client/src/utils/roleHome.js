@@ -82,7 +82,6 @@ export function moreNavForRole(role) {
   if (role === 'medical') {
     return [
       { to: '/app/home', label: 'Home' },
-      { to: '/app/payments', label: 'Payments' },
       { to: '/app/notifications', label: 'Messages' },
       { to: '/app/follow-ups', label: 'Reminders' },
     ]

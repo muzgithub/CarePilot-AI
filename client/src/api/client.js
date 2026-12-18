@@ -2,8 +2,22 @@ import axios from 'axios'
 
 const TOKEN_KEY = 'carepilot_token'
 
+const PROD_API_BASE_URL = 'https://carepilot-ai-rd2i.onrender.com'
+
+function resolveApiBaseUrl() {
+  const configured = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '')
+  if (configured) return configured
+  const isLocalHost =
+    typeof window !== 'undefined' &&
+    ['localhost', '127.0.0.1'].includes(window.location.hostname)
+  if (import.meta.env.DEV || isLocalHost) return ''
+  return PROD_API_BASE_URL
+}
+
+const API_BASE_URL = resolveApiBaseUrl()
+
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || '',
+  baseURL: API_BASE_URL,
   headers: {
     Accept: 'application/json',
     'Content-Type': 'application/json',
