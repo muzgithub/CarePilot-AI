@@ -2,6 +2,17 @@ import { User } from '../models/User.js'
 import { error } from '../utils/response.js'
 import { verifyToken } from '../utils/jwt.js'
 
+const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
+
+export function isDemoUser(user) {
+  return Boolean(user?.email && String(user.email).toLowerCase().endsWith('@carepilot.local'))
+}
+
+function isAllowedDemoWrite(req) {
+  const fullPath = `${req.baseUrl || ''}${req.path || ''}`
+  return fullPath === '/api/auth/logout'
+}
+
 function extractBearer(req) {
   const header = req.headers.authorization || ''
   if (header.startsWith('Bearer ')) {
@@ -36,6 +47,15 @@ export async function authenticate(req, res, next) {
 
     req.user = user
     req.token = token
+
+    if (isDemoUser(user) && WRITE_METHODS.has(req.method) && !isAllowedDemoWrite(req)) {
+      return error(
+        res,
+        'Demo mode is read-only. Sign in with a real account to create, edit, or delete data.',
+        403,
+      )
+    }
+
     return next()
   } catch (err) {
     return next(err)

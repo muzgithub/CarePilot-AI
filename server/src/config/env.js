@@ -11,14 +11,40 @@ function trimEnv(key) {
   return (process.env[key] || '').trim()
 }
 
+const PROD_DEFAULT_ORIGINS = 'https://care-pilot-ai.vercel.app,https://*.vercel.app'
+const LOCAL_DEFAULT_ORIGINS = 'http://localhost:5180,http://127.0.0.1:5180'
+
+function parseOrigins(raw, fallback) {
+  return (raw || fallback)
+    .split(',')
+    .map((o) => o.trim().replace(/\/+$/, ''))
+    .filter(Boolean)
+}
+
+const isProd =
+  trimEnv('NODE_ENV') === 'production' ||
+  process.env.RENDER === 'true' ||
+  Boolean(process.env.RENDER_SERVICE_ID)
+const nodeEnv = trimEnv('NODE_ENV') || (isProd ? 'production' : 'development')
+const clientOrigins = parseOrigins(
+  process.env.CLIENT_ORIGIN,
+  isProd ? PROD_DEFAULT_ORIGINS : LOCAL_DEFAULT_ORIGINS,
+)
+const mongoUri = isProd
+  ? trimEnv('MONGODB_URI_PROD') || trimEnv('MONGODB_URI')
+  : trimEnv('MONGODB_URI_LOCAL') || trimEnv('MONGODB_URI') || 'mongodb://127.0.0.1:27017/carepilot'
+
 export const env = {
   port: Number(process.env.PORT || 5000),
-  nodeEnv: process.env.NODE_ENV || 'development',
-  appDebug: process.env.APP_DEBUG === 'true' || process.env.NODE_ENV !== 'production',
-  mongoUri: process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/carepilot',
-  jwtSecret: process.env.JWT_SECRET || 'carepilot-dev-jwt-secret',
-  jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
-  clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:5180',
+  nodeEnv,
+  isProd,
+  appDebug: isProd ? process.env.APP_DEBUG === 'true' : process.env.APP_DEBUG !== 'false',
+  serveClient: process.env.SERVE_CLIENT === 'true',
+  mongoUri,
+  jwtSecret: trimEnv('JWT_SECRET') || 'carepilot-dev-jwt-secret',
+  jwtExpiresIn: trimEnv('JWT_EXPIRES_IN') || '7d',
+  clientOrigin: clientOrigins[0] || (isProd ? 'https://care-pilot-ai.vercel.app' : 'http://localhost:5180'),
+  clientOrigins,
   geminiApiKey: process.env.GEMINI_API_KEY || '',
   geminiModel: process.env.GEMINI_MODEL || 'gemini-3.6-flash',
   groqApiKey: process.env.GROQ_API_KEY || '',

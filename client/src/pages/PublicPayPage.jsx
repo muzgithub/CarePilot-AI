@@ -4,7 +4,21 @@ import { LogoMark } from '../components/CarePilotLogo'
 import { formatINR } from '../lib/currency'
 import { openRazorpayCheckout } from '../lib/razorpayCheckout'
 
-const API = import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || ''
+const PROD_API_BASE_URL = 'https://carepilot-ai-rd2i.onrender.com'
+
+function resolvePublicApiBase() {
+  const configured = (import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || '')
+    .trim()
+    .replace(/\/+$/, '')
+  if (configured) return configured
+  const isLocalHost =
+    typeof window !== 'undefined' &&
+    ['localhost', '127.0.0.1'].includes(window.location.hostname)
+  if (import.meta.env.DEV || isLocalHost) return ''
+  return PROD_API_BASE_URL
+}
+
+const API = resolvePublicApiBase()
 
 async function publicFetch(path, options = {}) {
   const res = await fetch(`${API}${path}`, {

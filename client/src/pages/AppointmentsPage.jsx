@@ -5,6 +5,7 @@ import {
   fetchAppointments,
   markAppointmentNoShow,
 } from '../api/client'
+import CareProgressBar from '../components/CareProgressBar'
 import FeeStatusBadge from '../components/FeeStatusBadge'
 import PageNextStep from '../components/PageNextStep'
 import RescheduleModal from '../components/RescheduleModal'

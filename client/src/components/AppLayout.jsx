@@ -38,6 +38,7 @@ const NAV_ICONS = {
   'Quick actions': '⚡',
   'AI scoreboard': '🤖',
   'Contact enquiries': '✉️',
+  'Guest bookings': '🗓️',
   'System status': '🔌',
 }
 
@@ -249,6 +250,15 @@ export default function AppLayout() {
         </header>
 
         <div id="main-content" className="cp-app-main cp-erp-main">
+          {user?.email?.toLowerCase().endsWith('@carepilot.local') ? (
+            <div
+              role="status"
+              className="mb-4 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200"
+            >
+              <strong>Demo mode (read-only):</strong> You can explore all screens and data, but
+              creating, editing, or deleting records is disabled for demo accounts.
+            </div>
+          ) : null}
           <NextStepBanner />
           <Outlet />
         </div>

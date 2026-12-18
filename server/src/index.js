@@ -2,6 +2,10 @@
 import cors from 'cors'
 import morgan from 'morgan'
 import cookieParser from 'cookie-parser'
+import fs from 'fs'
+import path from 'path'
+import { fileURLToPath } from 'url'
+import mongoose from 'mongoose'
 import { connectDb } from './config/db.js'
 import { env } from './config/env.js'
 import { errorHandler, notFound } from './middleware/errorHandler.js'
@@ -30,18 +34,46 @@ import publicPaymentsRoutes from './routes/publicPayments.js'
 import { handleRazorpayWebhook } from './services/paymentWebhookService.js'
 import { runPaymentReminderCron } from './services/paymentCronService.js'
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+
+function isOriginAllowed(origin) {
+  if (!origin) return true
+  const normalized = origin.replace(/\/+$/, '')
+  return env.clientOrigins.some((allowed) => {
+    if (allowed === '*') return true
+    if (allowed.includes('*')) {
+      const pattern = new RegExp(
+        '^' + allowed.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\\\*/g, '.*') + '$',
+      )
+      return pattern.test(normalized)
+    }
+    return allowed === normalized
+  })
+}
+
 async function main() {
+  if (
+    env.isProd &&
+    ['carepilot-dev-jwt-secret', 'change-me-carepilot-jwt-secret'].includes(env.jwtSecret)
+  ) {
+    console.warn('[security] WARNING: JWT_SECRET is using a default placeholder in production!')
+  }
+
   await connectDb()
 
   const app = express()
+  app.set('trust proxy', 1)
 
   app.use(
     cors({
-      origin: env.clientOrigin,
+      origin(origin, callback) {
+        if (isOriginAllowed(origin)) return callback(null, true)
+        return callback(new Error(`CORS blocked for origin: ${origin}`))
+      },
       credentials: true,
     }),
   )
-  app.use(morgan(env.nodeEnv === 'production' ? 'combined' : 'dev'))
+  app.use(morgan(env.isProd ? 'combined' : 'dev'))
   app.post(
     '/api/payments/gateway/webhook',
     express.raw({ type: 'application/json' }),
@@ -91,22 +123,45 @@ async function main() {
   app.use('/api/public', publicSiteRoutes)
   app.use('/api/public/payments', publicPaymentsRoutes)
 
+  const clientDistDir = path.resolve(__dirname, '../../client/dist')
+  if (env.serveClient && fs.existsSync(clientDistDir)) {
+    app.use(express.static(clientDistDir))
+    app.get(/^(?!\/api(?:\/|$)).*/, (_req, res) => {
+      res.sendFile(path.join(clientDistDir, 'index.html'))
+    })
+  }
+
   app.use(notFound)
   app.use(errorHandler)
 
-  app.listen(env.port, () => {
+  const server = app.listen(env.port, () => {
     const rz =
       env.razorpayKeyId && env.razorpayKeySecret
         ? `Razorpay ${env.razorpayKeyId.startsWith('rzp_live_') ? 'LIVE' : 'TEST'} (${env.razorpayKeyId.slice(0, 12)}…)`
         : 'Razorpay not configured (demo payments only)'
-    console.log(`[server] CarePilot API on http://localhost:${env.port}`)
+    console.log(`[server] CarePilot API (${env.nodeEnv}) on port ${env.port}`)
+    console.log(`[cors] Allowed origins: ${env.clientOrigins.join(', ')}`)
     console.log(`[payments] ${rz}`)
 
-    setInterval(() => {
+    const cronHandle = setInterval(() => {
       runPaymentReminderCron().catch((err) => console.warn('[cron:payments]', err.message))
     }, 60 * 60 * 1000)
+    cronHandle.unref?.()
     runPaymentReminderCron().catch(() => {})
   })
+
+  const shutdown = (signal) => {
+    console.log(`[server] ${signal} received, shutting down gracefully…`)
+    server.close(async () => {
+      try {
+        await mongoose.connection.close()
+      } finally {
+        process.exit(0)
+      }
+    })
+  }
+  process.on('SIGTERM', () => shutdown('SIGTERM'))
+  process.on('SIGINT', () => shutdown('SIGINT'))
 }
 
 main().catch((err) => {

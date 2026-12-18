@@ -111,9 +111,9 @@ async function canAccessReport(actor, reportMappedOrRow) {
     return uid && String(uid) === String(actor._id)
   }
   if (actor.role === 'doctor') {
-    const id = reportMappedOrProp.id || reportMappedOrProp._id
-    const row = reportMappedOrProp.file_name
-      ? reportMappedOrProp
+    const id = reportMappedOrRow.id || reportMappedOrRow._id
+    const row = reportMappedOrRow.file_name
+      ? reportMappedOrRow
       : await MedicalReport.findById(id)
     if (!row) return false
     return doctorMayViewReport(actor, row)
