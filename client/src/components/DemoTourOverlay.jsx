@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { DEMO_ACCOUNTS, ROLE_META, roleForStep } from '../demo/tours'
 import { useDemoTour } from '../context/DemoTourContext'
 import { useLanguage } from '../context/LanguageContext'
@@ -58,6 +59,28 @@ export default function DemoTourOverlay() {
     canSwitchRoles,
   } = useDemoTour()
   const { lang } = useLanguage()
+  const [minimized, setMinimized] = useState(false)
+
+  useEffect(() => {
+    if (!active) setMinimized(false)
+  }, [active])
+
+  useEffect(() => {
+    if (!active && !pickerOpen) return
+    function onKeyDown(e) {
+      const tag = e.target?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+      if (e.key === 'Escape') {
+        if (pickerOpen) closePicker()
+        else if (active && !minimized) setMinimized(true)
+      } else if (active && !minimized && !busy) {
+        if (e.key === 'ArrowRight') next()
+        else if (e.key === 'ArrowLeft' && stepIndex > 0) back()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [active, pickerOpen, minimized, busy, stepIndex, next, back, closePicker])
 
   const roleKey = roleForStep(step)
   const roleMeta = ROLE_META[roleKey] || ROLE_META.system
@@ -145,7 +168,30 @@ export default function DemoTourOverlay() {
         </div>
       )}
 
-      {active && step && (
+      {active && step && minimized && (
+        <div
+          className="demo-coach flex items-center justify-between gap-3"
+          role="dialog"
+          aria-label="Demo guide minimized"
+          style={{ '--role-color': roleMeta.color, padding: '0.65rem 0.9rem' }}
+        >
+          <div className="min-w-0">
+            <p className="demo-kicker truncate">
+              {dt('stepOf', lang, { current: stepIndex + 1, total })} · {step.title}
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <button type="button" className="cp-btn cp-btn-primary" onClick={() => setMinimized(false)}>
+              Expand
+            </button>
+            <button type="button" className="cp-btn" onClick={stopTour} disabled={busy}>
+              {dt('exit', lang)}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {active && step && !minimized && (
         <div
           className="demo-coach demo-coach-rich"
           role="dialog"
@@ -156,13 +202,23 @@ export default function DemoTourOverlay() {
           <div className="demo-coach-top">
             <div>
               <p className="demo-kicker">
-                {tour.label} · {dt('stepOf', lang, { current: stepIndex + 1, total })}
+                {tour.label} · {dt('stepOf', lang, { current: stepIndex + 1, total })} · Read-only demo
               </p>
               <h3>{step.title}</h3>
             </div>
-            <button type="button" className="cp-btn" onClick={stopTour} disabled={busy}>
-              {dt('exit', lang)}
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                className="cp-btn"
+                onClick={() => setMinimized(true)}
+                title="Minimize guide to inspect the page"
+              >
+                Minimize
+              </button>
+              <button type="button" className="cp-btn" onClick={stopTour} disabled={busy}>
+                {dt('exit', lang)}
+              </button>
+            </div>
           </div>
 
           <RoleBadge roleKey={canSwitchRoles ? roleKey : viewerRole || roleKey} lang={lang} />
@@ -218,6 +274,9 @@ export default function DemoTourOverlay() {
               {isLast ? dt('finishDemo', lang) : dt('next', lang)}
             </button>
           </div>
+          <p className="mt-2 text-center text-[11px]" style={{ color: 'var(--cp-faint)' }}>
+            Tip: Use ← / → arrow keys to move between steps · Esc to minimize
+          </p>
         </div>
       )}
     </>
