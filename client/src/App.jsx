@@ -1,5 +1,5 @@
-import { lazy, Suspense } from 'react'
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { lazy, Suspense, useEffect } from 'react'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import AppLayout from './components/AppLayout'
 import DemoTourOverlay from './components/DemoTourOverlay'
 import ProtectedRoute from './components/ProtectedRoute'
@@ -61,10 +61,21 @@ function Lazy({ children }) {
   return <Suspense fallback={<PageLoader />}>{children}</Suspense>
 }
 
+function ScrollToTop() {
+  const { pathname } = useLocation()
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+    const main = document.getElementById('main-content')
+    if (main) main.scrollTop = 0
+  }, [pathname])
+  return null
+}
+
 export default function App() {
   return (
     <AuthProvider>
       <DemoTourProvider>
+        <ScrollToTop />
         <Routes>
           <Route element={<PublicSiteLayout />}>
             <Route index element={<HomePage />} />
