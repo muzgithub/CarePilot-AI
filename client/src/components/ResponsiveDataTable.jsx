@@ -2,10 +2,25 @@
 export default function ResponsiveDataTable({
   columns,
   rows,
+  loading = false,
   emptyMessage = 'No data yet',
   getRowKey = (row, i) => row.id || i,
   mobileTitle = (row) => row.title || row.name || row.id,
 }) {
+  if (loading) {
+    return (
+      <div className="cp-card space-y-3 p-5" aria-busy="true" aria-label="Loading records">
+        {[0, 1, 2, 3].map((idx) => (
+          <div
+            key={idx}
+            className="h-10 animate-pulse rounded-lg"
+            style={{ background: 'var(--cp-surface-2)' }}
+          />
+        ))}
+      </div>
+    )
+  }
+
   if (!rows?.length) {
     return (
       <div className="cp-table-empty cp-card px-4 py-10 text-center text-sm" style={{ color: 'var(--cp-muted)' }}>

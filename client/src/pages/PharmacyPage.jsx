@@ -302,34 +302,34 @@ function MedicalDesk() {
   }
 
   return (
-    <main className="mx-auto max-w-3xl px-5 py-8 space-y-5" style={{ color: 'var(--cp-text)' }}>
-      <div>
-        <h1 className="text-2xl font-semibold">Pharmacy</h1>
-        <p className="mt-1 text-sm" style={{ color: 'var(--cp-muted)' }}>
-          Give medicines · ask admin to buy stock
-        </p>
-      </div>
-
-      <div className="grid grid-cols-3 gap-2">
-        {[
-          { id: 'list', label: 'List' },
-          { id: 'give', label: 'Give' },
-          { id: 'stock', label: 'Stock' },
-        ].map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => setTab(t.id)}
-            className="rounded-xl py-3 text-sm font-medium"
-            style={
-              tab === t.id
-                ? { background: 'var(--cp-accent)', color: 'var(--cp-accent-ink)' }
-                : { border: '1px solid var(--cp-border-strong)', color: 'var(--cp-text)' }
-            }
-          >
-            {t.label}
-          </button>
-        ))}
+    <main className="mx-auto max-w-5xl px-5 py-8 space-y-6" style={{ color: 'var(--cp-text)' }}>
+      <div className="cp-card p-5">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold" style={{ color: 'var(--cp-text)' }}>
+              Pharmacy
+            </h1>
+            <p className="mt-1 text-sm" style={{ color: 'var(--cp-muted)' }}>
+              Dispense prescriptions, track stock levels, and request restocks from admin
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {[
+              { id: 'list', label: `Dispense queue (${waitingCount})` },
+              { id: 'give', label: 'Give medicines' },
+              { id: 'stock', label: 'Inventory & stock' },
+            ].map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTab(t.id)}
+                className={`cp-btn ${tab === t.id ? 'cp-btn-primary' : ''}`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
       {error && (
@@ -1253,65 +1253,82 @@ function StaffPharmacy() {
   ]
 
   return (
-    <main className="mx-auto max-w-5xl px-6 py-8 space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Pharmacy</h1>
-        <p className="mt-1 text-sm text-slate-400">
-          Manage stock and give medicines to patients from prescriptions.
+    <main className="mx-auto max-w-5xl px-6 py-8 space-y-6" style={{ color: 'var(--cp-text)' }}>
+      <div className="cp-card p-5">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold" style={{ color: 'var(--cp-text)' }}>
+              Pharmacy
+            </h1>
+            <p className="mt-1 text-sm" style={{ color: 'var(--cp-muted)' }}>
+              Manage medicine inventory, stock requests, and prescription orders.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {tabs.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTab(t.id)}
+                className={`cp-btn ${tab === t.id ? 'cp-btn-primary' : ''}`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {error && <p className="cp-alert cp-alert-error">{error}</p>}
+      {message && (
+        <p
+          className="cp-alert text-sm"
+          style={{
+            borderColor: 'var(--cp-accent)',
+            background: 'var(--cp-surface-2)',
+            color: 'var(--cp-accent)',
+          }}
+        >
+          {message}
         </p>
-      </div>
-
-      <div className="flex flex-wrap gap-2">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => setTab(t.id)}
-            className={`rounded-lg px-4 py-2 text-sm ${
-              tab === t.id ? 'bg-teal-500 text-slate-950' : 'border border-slate-700 text-slate-300'
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      {error && <p className="text-sm text-red-400">{error}</p>}
-      {message && <p className="text-sm text-teal-300">{message}</p>}
+      )}
 
       {tab === 'requests' && canReviewStock && (
         <section className="space-y-3">
-          <p className="text-sm text-slate-400">
+          <p className="text-sm" style={{ color: 'var(--cp-muted)' }}>
             Medical staff ask you to buy stock. Approve to add it to the store.
           </p>
           {stockRequests.length === 0 && (
-            <p className="text-sm text-slate-500">No stock requests.</p>
+            <div className="cp-card p-6 text-center text-sm" style={{ color: 'var(--cp-muted)' }}>
+              No stock requests yet.
+            </div>
           )}
           {stockRequests.map((r) => (
             <article
               key={r.id}
-              className={`rounded-2xl border p-4 ${
+              className="cp-card p-4"
+              style={
                 r.status === 'pending'
-                  ? 'border-amber-700/50 bg-amber-950/20'
-                  : 'border-slate-800 bg-slate-900/70'
-              }`}
+                  ? { borderColor: 'var(--cp-warn-border)', background: 'var(--cp-warn-bg)' }
+                  : undefined
+              }
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <p className="font-medium text-slate-100">{r.medicine_name}</p>
-                  <p className="text-xs text-slate-500">
+                  <p className="font-semibold" style={{ color: 'var(--cp-text)' }}>
+                    {r.medicine_name}
+                  </p>
+                  <p className="text-xs" style={{ color: 'var(--cp-muted)' }}>
                     {r.request_number} · {r.request_type === 'restock' ? 'Restock' : 'New medicine'} · qty{' '}
                     {r.quantity}
                     {r.unit_price != null ? ` · ₹${r.unit_price}` : ''}
                   </p>
-                  <p className="mt-1 text-xs text-slate-400">
+                  <p className="mt-1 text-xs" style={{ color: 'var(--cp-muted)' }}>
                     From {r.requested_by_name || 'medical'}
                     {r.notes ? ` - ${r.notes}` : ''}
                   </p>
                 </div>
-                <span className="rounded bg-slate-800 px-2 py-0.5 text-xs capitalize text-slate-300">
-                  {r.status}
-                </span>
+                <span className="cp-badge capitalize">{r.status}</span>
               </div>
               {r.status === 'pending' && (
                 <div className="mt-3 flex flex-wrap gap-2">

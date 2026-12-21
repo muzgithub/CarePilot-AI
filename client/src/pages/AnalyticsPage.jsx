@@ -15,6 +15,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
+import AppPageShell from '../components/AppPageShell'
 import PageNextStep from '../components/PageNextStep'
 import { fetchAnalytics } from '../api/client'
 
@@ -125,41 +126,57 @@ export default function AnalyticsPage() {
   const suggestedActions = useMemo(() => buildSuggestedActions(data), [data])
 
   return (
-    <main className="mx-auto max-w-6xl px-6 py-8 space-y-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">Analytics</h1>
-          <p className="mt-2 text-slate-400">Charts and operational reports across CarePilot modules</p>
-        </div>
-        <label className="text-sm text-slate-300">
-          Range{' '}
+    <AppPageShell
+      title="Analytics"
+      subtitle="Charts and operational reports across CarePilot modules"
+      actions={
+        <label className="flex items-center gap-2 text-sm" style={{ color: 'var(--cp-muted)' }}>
+          <span>Range</span>
           <select
             value={days}
             onChange={(e) => setDays(Number(e.target.value))}
-            className="ml-2 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2"
+            className="field field-input text-sm"
           >
-            <option value={7}>7 days</option>
-            <option value={14}>14 days</option>
-            <option value={30}>30 days</option>
+            <option value={7}>Last 7 days</option>
+            <option value={14}>Last 14 days</option>
+            <option value={30}>Last 30 days</option>
           </select>
         </label>
-      </div>
+      }
+    >
+      {error && <p className="cp-alert cp-alert-error">{error}</p>}
 
-      {error && <p className="text-sm text-red-400">{error}</p>}
-      {loading && <p className="text-slate-400">Loading analytics...</p>}
+      {loading && (
+        <div className="space-y-6" aria-busy="true" aria-label="Loading analytics">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <div key={i} className="cp-card h-24 animate-pulse p-5" style={{ background: 'var(--cp-surface-2)' }} />
+            ))}
+          </div>
+          <div className="grid gap-6 lg:grid-cols-2">
+            {[0, 1].map((i) => (
+              <div key={i} className="cp-card h-72 animate-pulse p-5" style={{ background: 'var(--cp-surface-2)' }} />
+            ))}
+          </div>
+        </div>
+      )}
 
       <PageNextStep showSecondary={false} />
 
       {!loading && data && suggestedActions.length > 0 && (
         <section className="space-y-3">
-          <h2 className="text-sm font-semibold text-teal-300">🤖 AI suggested actions</h2>
+          <h2 className="text-sm font-semibold" style={{ color: 'var(--cp-accent)' }}>
+            🤖 AI suggested actions
+          </h2>
           <div className="cp-analytics-actions">
             {suggestedActions.map((action) => (
               <Link key={action.to + action.title} to={action.to} className="cp-analytics-action-card">
-                <p className="text-sm font-medium text-slate-100">
+                <p className="text-sm font-semibold" style={{ color: 'var(--cp-text)' }}>
                   {action.icon} {action.title}
                 </p>
-                <p className="mt-1 text-xs text-slate-400">{action.hint}</p>
+                <p className="mt-1 text-xs" style={{ color: 'var(--cp-muted)' }}>
+                  {action.hint}
+                </p>
               </Link>
             ))}
           </div>
@@ -170,12 +187,13 @@ export default function AnalyticsPage() {
         <>
           <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {(data.kpis || []).map((stat) => (
-              <article
-                key={stat.key}
-                className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5"
-              >
-                <p className="text-sm text-slate-400">{stat.label}</p>
-                <p className="mt-2 text-2xl font-semibold text-teal-300">{formatKpi(stat)}</p>
+              <article key={stat.key} className="cp-card p-5">
+                <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--cp-muted)' }}>
+                  {stat.label}
+                </p>
+                <p className="mt-2 text-2xl font-bold" style={{ color: 'var(--cp-accent)' }}>
+                  {formatKpi(stat)}
+                </p>
               </article>
             ))}
           </section>
@@ -204,13 +222,7 @@ export default function AnalyticsPage() {
                     contentStyle={tooltipStyle}
                     labelStyle={labelStyle}
                   />
-                  <Line
-                    type="monotone"
-                    dataKey="amount"
-                    stroke="#38bdf8"
-                    strokeWidth={2}
-                    dot={false}
-                  />
+                  <Line type="monotone" dataKey="amount" stroke="#38bdf8" strokeWidth={2.5} dot={{ r: 3 }} />
                 </LineChart>
               </ResponsiveContainer>
             </ChartCard>
@@ -220,10 +232,7 @@ export default function AnalyticsPage() {
             </ChartCard>
 
             <ChartCard title="Payments by method (paid)">
-              <PieBlock
-                data={charts.payments_by_method || []}
-                valueFormatter={formatCurrency}
-              />
+              <PieBlock data={charts.payments_by_method || []} valueFormatter={formatCurrency} />
             </ChartCard>
 
             <ChartCard title="Prescriptions by status">
@@ -248,11 +257,13 @@ export default function AnalyticsPage() {
           </section>
 
           <section className="grid gap-6 lg:grid-cols-2">
-            <article className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
-              <h2 className="text-sm font-medium text-slate-300">Top prescribed medicines</h2>
+            <article className="cp-card p-5">
+              <h2 className="text-sm font-semibold" style={{ color: 'var(--cp-text)' }}>
+                Top prescribed medicines
+              </h2>
               <div className="mt-4 overflow-x-auto">
                 <table className="min-w-full text-left text-sm">
-                  <thead className="text-slate-500">
+                  <thead style={{ color: 'var(--cp-muted)' }}>
                     <tr>
                       <th className="pb-2 pr-4">Medicine</th>
                       <th className="pb-2">Times</th>
@@ -260,14 +271,18 @@ export default function AnalyticsPage() {
                   </thead>
                   <tbody>
                     {(tables.top_medicines || []).map((row) => (
-                      <tr key={row.name} className="border-t border-slate-800">
-                        <td className="py-2 pr-4 text-slate-200">{row.name}</td>
-                        <td className="py-2 text-teal-300">{row.times_prescribed}</td>
+                      <tr key={row.name} style={{ borderTop: '1px solid var(--cp-border)' }}>
+                        <td className="py-2.5 pr-4" style={{ color: 'var(--cp-text)' }}>
+                          {row.name}
+                        </td>
+                        <td className="py-2.5 font-semibold" style={{ color: 'var(--cp-accent)' }}>
+                          {row.times_prescribed}
+                        </td>
                       </tr>
                     ))}
                     {(tables.top_medicines || []).length === 0 && (
                       <tr>
-                        <td colSpan={2} className="py-4 text-slate-500">
+                        <td colSpan={2} className="py-4" style={{ color: 'var(--cp-muted)' }}>
                           No prescription data yet.
                         </td>
                       </tr>
@@ -277,44 +292,58 @@ export default function AnalyticsPage() {
               </div>
             </article>
 
-            <article className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
-              <h2 className="text-sm font-medium text-slate-300">Recent payments report</h2>
-              <div className="mt-4 space-y-2">
+            <article className="cp-card p-5">
+              <h2 className="text-sm font-semibold" style={{ color: 'var(--cp-text)' }}>
+                Recent payments report
+              </h2>
+              <div className="mt-4 space-y-2.5">
                 {(tables.recent_payments || []).map((p, idx) => (
                   <div
                     key={`${p.payment_number || 'pay'}-${idx}`}
-                    className="rounded-xl border border-slate-800 bg-slate-950/50 px-3 py-2 text-sm"
+                    className="rounded-xl border px-3.5 py-2.5 text-sm"
+                    style={{
+                      borderColor: 'var(--cp-border)',
+                      background: 'var(--cp-surface-2)',
+                    }}
                   >
                     <div className="flex justify-between gap-2">
-                      <span className="font-mono text-xs text-teal-300">
+                      <span className="font-mono text-xs font-semibold" style={{ color: 'var(--cp-accent)' }}>
                         {p.payment_number || '-'}
                       </span>
-                      <span>{formatCurrency(p.amount)}</span>
+                      <span className="font-semibold" style={{ color: 'var(--cp-text)' }}>
+                        {formatCurrency(p.amount)}
+                      </span>
                     </div>
-                    <p className="text-xs text-slate-500">
+                    <p className="mt-0.5 text-xs" style={{ color: 'var(--cp-muted)' }}>
                       {(p.method || '').toUpperCase()} · {p.status}
                       {p.patient_code ? ` · ${p.patient_code}` : ''}
                     </p>
                   </div>
                 ))}
                 {(tables.recent_payments || []).length === 0 && (
-                  <p className="text-sm text-slate-500">No payments yet.</p>
+                  <p className="text-sm" style={{ color: 'var(--cp-muted)' }}>
+                    No payments yet.
+                  </p>
                 )}
               </div>
             </article>
           </section>
 
-          <p className="text-xs text-slate-500">{data.disclaimer}</p>
+          <p className="text-xs" style={{ color: 'var(--cp-faint)' }}>
+            {data.disclaimer}
+          </p>
         </>
       )}
-    </main>
+    </AppPageShell>
   )
 }
 
 function ChartCard({ title, children }) {
   return (
-    <article className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
-      <h2 className="text-sm font-medium text-slate-300">{title}</h2>
+    <article className="cp-card p-5">
+      <h2 className="text-sm font-semibold" style={{ color: 'var(--cp-text)' }}>
+        {title}
+      </h2>
       <div className="mt-4 h-64">{children}</div>
     </article>
   )
@@ -323,7 +352,11 @@ function ChartCard({ title, children }) {
 function PieBlock({ data, valueFormatter }) {
   const rows = data || []
   if (rows.length === 0) {
-    return <p className="flex h-full items-center justify-center text-sm text-slate-500">No data</p>
+    return (
+      <p className="flex h-full items-center justify-center text-sm" style={{ color: 'var(--cp-muted)' }}>
+        No data yet
+      </p>
+    )
   }
   return (
     <ResponsiveContainer width="100%" height="100%">
