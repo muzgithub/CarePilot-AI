@@ -22,6 +22,7 @@ import DoctorsPublicPage from './pages/public/DoctorsPublicPage'
 import GuestBookPage from './pages/public/GuestBookPage'
 import ContactPage from './pages/public/ContactPage'
 import PublicPayPage from './pages/PublicPayPage'
+import DemoGuidesPage from './pages/DemoGuidesPage'
 
 const AnalyticsPage = lazy(() => import('./pages/AnalyticsPage'))
 const AiLabPage = lazy(() => import('./pages/AiLabPage'))
@@ -86,6 +87,8 @@ export default function App() {
             <Route path="contact" element={<ContactPage />} />
           </Route>
           <Route path="/pay/:token" element={<PublicPayPage />} />
+          <Route path="/demo-guides" element={<DemoGuidesPage />} />
+          <Route path="/demo-guides/:docId" element={<DemoGuidesPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
