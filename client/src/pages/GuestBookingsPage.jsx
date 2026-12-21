@@ -89,6 +89,7 @@ export default function GuestBookingsPage() {
       )}
 
       <ResponsiveDataTable
+        loading={loading}
         emptyMessage="No guest booking requests yet"
         getRowKey={(row) => row.id}
         mobileTitle={(row) => row.full_name}

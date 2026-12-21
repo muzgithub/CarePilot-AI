@@ -67,14 +67,14 @@ function drawPageFooter(doc, disclaimer) {
   }
 }
 
-async function drawInvoiceHeader(doc, { title, subtitle, receiptNo, paidAt, logoDataUrl }) {
+async function drawInvoiceHeader(doc, { title, subtitle, receiptNo, paidAt, logoDataUrl, status = 'PAID' }) {
   doc.setFillColor(15, 23, 42)
-  doc.rect(0, 0, 210, 46, 'F')
+  doc.rect(0, 0, 210, 48, 'F')
   doc.setFillColor(...BRAND.tealDark)
-  doc.rect(0, 44, 210, 2, 'F')
+  doc.rect(0, 46, 210, 2.5, 'F')
 
   if (logoDataUrl) {
-    doc.addImage(logoDataUrl, 'PNG', 14, 8, 22, 22)
+    doc.addImage(logoDataUrl, 'PNG', 14, 9, 22, 22)
   }
 
   const textX = logoDataUrl ? 40 : 14
@@ -86,19 +86,29 @@ async function drawInvoiceHeader(doc, { title, subtitle, receiptNo, paidAt, logo
   doc.setFontSize(8.5)
   doc.setTextColor(203, 213, 225)
   doc.text(BRAND.clinic, textX, 22)
-  doc.text(BRAND.tagline, textX, 27)
-  doc.text(`${BRAND.phone} · ${BRAND.email}`, textX, 32)
+  doc.text(`${BRAND.address} · GSTIN: ${BRAND.gstin}`, textX, 27.5)
+  doc.text(`${BRAND.phone} · ${BRAND.email}`, textX, 33)
 
   doc.setFont('helvetica', 'bold')
-  doc.setFontSize(20)
+  doc.setFontSize(19)
   doc.setTextColor(...BRAND.teal)
-  doc.text(title, 196, 14, { align: 'right' })
+  doc.text(title, 196, 15, { align: 'right' })
+
+  const pillText = String(status || 'PAID').toUpperCase()
+  const isPaid = pillText === 'PAID'
+  doc.setFillColor(...(isPaid ? [16, 185, 129] : [245, 158, 11]))
+  doc.roundedRect(170, 18, 26, 6.5, 2, 2, 'F')
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(7.5)
+  doc.setTextColor(255, 255, 255)
+  doc.text(pillText, 183, 22.5, { align: 'center' })
+
   doc.setFont('helvetica', 'normal')
-  doc.setFontSize(9)
+  doc.setFontSize(8.5)
   doc.setTextColor(203, 213, 225)
-  if (subtitle) doc.text(subtitle, 196, 21, { align: 'right' })
-  if (receiptNo) doc.text(`# ${receiptNo}`, 196, 28, { align: 'right' })
-  if (paidAt) doc.text(formatPaidAt(paidAt), 196, 34, { align: 'right' })
+  if (subtitle) doc.text(subtitle, 196, 30, { align: 'right' })
+  if (receiptNo) doc.text(`# ${receiptNo}`, 196, 35.5, { align: 'right' })
+  if (paidAt) doc.text(formatPaidAt(paidAt), 196, 41, { align: 'right' })
 }
 
 function drawMetaGrid(doc, y, entries) {
@@ -136,15 +146,15 @@ async function drawLineItemsTable(doc, y, lineItems) {
   y += 6
 
   doc.setFillColor(...BRAND.tealDark)
-  doc.rect(14, y, 182, 8, 'F')
+  doc.roundedRect(14, y, 182, 8.5, 1.5, 1.5, 'F')
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(8)
   doc.setTextColor(255, 255, 255)
-  doc.text('#', 16, y + 5.5)
-  doc.text('Description', 24, y + 5.5)
-  doc.text('Type', 130, y + 5.5)
-  doc.text('Amount (₹)', 176, y + 5.5, { align: 'right' })
-  y += 10
+  doc.text('#', 17, y + 5.7)
+  doc.text('Description', 25, y + 5.7)
+  doc.text('Bill Type', 130, y + 5.7)
+  doc.text('Amount (INR)', 194, y + 5.7, { align: 'right' })
+  y += 10.5
 
   for (let idx = 0; idx < lineItems.length; idx += 1) {
     const item = lineItems[idx]

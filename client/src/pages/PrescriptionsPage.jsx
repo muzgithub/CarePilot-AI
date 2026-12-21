@@ -106,9 +106,9 @@ export default function PrescriptionsPage() {
       </select>
 
       {error && <p className="cp-alert cp-alert-error">{error}</p>}
-      {loading ? <p style={{ color: 'var(--cp-muted)' }}>Loading...</p> : null}
 
       <ResponsiveDataTable
+        loading={loading}
         emptyMessage="No prescriptions found."
         getRowKey={(rx) => rx.id}
         mobileTitle={(rx) => rx.prescription_number}

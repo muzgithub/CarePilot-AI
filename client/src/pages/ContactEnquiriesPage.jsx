@@ -67,6 +67,7 @@ export default function ContactEnquiriesPage() {
       {error ? <p className="cp-alert cp-alert-error">{error}</p> : null}
 
       <ResponsiveDataTable
+        loading={loading}
         emptyMessage="No contact enquiries yet"
         getRowKey={(row) => row.id}
         mobileTitle={(row) => row.full_name}

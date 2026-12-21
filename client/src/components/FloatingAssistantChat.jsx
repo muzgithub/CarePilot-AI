@@ -183,7 +183,24 @@ export default function FloatingAssistantChat() {
         aria-expanded={open}
         aria-label={open ? 'Close CarePilot assistant' : 'Open CarePilot assistant'}
       >
-        {open ? t('close') : t('askAi')}
+        {open ? (
+          <>
+            <span aria-hidden="true">✕</span>
+            <span>{t('close')}</span>
+          </>
+        ) : (
+          <>
+            <span className="cp-assistant-fab-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                <path
+                  d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4L12 2z"
+                  fill="currentColor"
+                />
+              </svg>
+            </span>
+            <span>{t('askAi')}</span>
+          </>
+        )}
       </button>
     </div>
   )
