@@ -164,6 +164,26 @@ export default function LoginPage() {
               <RunDemoButton />
             </div>
           </div>
+
+          <div className="cp-card cp-erp-form-card p-4 text-sm">
+            <p className="mb-1 font-medium">Demo &amp; Role Guides</p>
+            <p className="mb-3 text-xs" style={{ color: 'var(--cp-muted)' }}>
+              View the complete application flow or open a separate guide for each role:
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {[
+                ['Complete Flow (All Roles)', '/demo-guides/all'],
+                ['Patient Guide', '/demo-guides/patient'],
+                ['Doctor Guide', '/demo-guides/doctor'],
+                ['Medical Guide', '/demo-guides/medical'],
+                ['Admin Guide', '/demo-guides/admin'],
+              ].map(([label, to]) => (
+                <Link key={to} to={to} className="cp-btn text-xs">
+                  {label}
+                </Link>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
     </main>

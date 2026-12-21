@@ -1,110 +1,83 @@
-# CarePilot AI — Client demo (screenshare + ▶ Demo)
+# CarePilot AI — Complete Application Demo Guide (All Roles)
 
-**Developed by Muzaffar Ahmed**
+CarePilot AI is an end-to-end hospital care navigation and clinic ERP platform. It connects every step of a patient's care journey — from discovering the hospital online and sharing symptoms, to AI specialist matching, appointment booking, doctor consultation, digital or scanned prescriptions, pharmacy dispensing, online/desk payments, downloadable PDF reports, and admin operations.
 
-**Latest full story:** EN/HI/TA · priority nav · journey + **symptom-grouped care PDF** · invoice PDF (multi-language) · **Razorpay + desk collect + guest pay link** · **Today board (admin/doctor/medical)** · lab vs Rx upload · doctor **suggest & book another doctor** · fee badges on visits.
-
-| # | Open |
-|---|------|
-| 1 | [`CarePilot_Client_Demo.pptx`](./CarePilot_Client_Demo.pptx) — footer + **About this build** slide credit **Muzaffar Ahmed** |
-| 2 | This file |
-| 3 | http://localhost:5180 · **▶ Demo** |
-
-Password: **`Password@123`** · Regenerate PPT: `python scripts/generate_client_demo.py`  
-**Presentation credit:** every slide footer + title slide + **About this build** slide — **Developed by Muzaffar Ahmed**
+> **Important Safety Note:** CarePilot AI is a care navigation and clinic workflow platform. It does **not** provide medical diagnoses. Always consult a licensed doctor for medical decisions.
+>
+> **Demo Mode Rule:** All `*@carepilot.local` demo accounts are **read-only**. Visitors can explore every screen, chart, and report safely without creating, editing, or deleting records.
 
 ---
 
-## Setup
+## Demo Accounts Overview
 
-```powershell
-cd E:\Self\CarePilot-MERN\server
-npm run seed
-npm run dev
+| Role | Email | Password | Primary Starting Screen |
+|---|---|---|---|
+| **Patient** | `patient@carepilot.local` | `Password@123` | `/app/home` (Patient Home & Care Progress) |
+| **Doctor** | `doctor@carepilot.local` | `Password@123` | `/app/doctor-dashboard` (Doctor Desk) |
+| **Doctor (Pulmonology)** | `pulm@carepilot.local` | `Password@123` | `/app/doctor-dashboard` (Specialist Desk) |
+| **Medical / Pharmacy** | `medical@carepilot.local` | `Password@123` | `/app/pharmacy` (Pharmacy Desk) |
+| **Demo Admin** | `admin@carepilot.local` | `Password@123` | `/app/home` (Admin Today Board) |
+
+---
+
+## End-to-End Application Flow
+
+```text
+Public Website (/)
+   → Patient Registers / Signs In (/login)
+   → Shares Symptoms (/app/health-interviews/new)
+   → AI Suggests Department & Books Visit (/app/health-interviews)
+   → Uploads Lab Reports (/app/reports) & Tracks Visit (/app/appointments)
+   → Doctor Reviews Intake on Doctor Desk (/app/doctor-dashboard)
+   → Doctor Completes Visit & Issues Prescription (/app/prescriptions/new)
+   → Pharmacy Dispenses Medicines & Generates Bill (/app/pharmacy)
+   → Patient Pays Online or at Desk & Downloads Invoice PDF (/app/payments)
+   → Patient Downloads Complete Care Report PDF (/app/journey)
+   → Admin Monitors Today Board, Enquiries, Guest Bookings & Analytics (/app/home, /app/analytics)
 ```
 
-```powershell
-cd E:\Self\CarePilot-MERN\client
-npm run dev
-```
+---
 
-**Say once:** CarePilot navigates care — **not a medical diagnosis**.
+## Stage-by-Stage Walkthrough
+
+### 1. Public Hospital Website (`/`, `/about`, `/services`, `/doctors`, `/book`, `/contact`)
+- Visitors can learn about the hospital, browse clinical departments and specialist doctors, book a **Guest Visit** without creating an account, or submit a contact enquiry.
+- Supports **Light / Dark mode** and **English, Hindi, and Tamil** languages.
+- Clicking **▶ Demo** in the header launches the guided interactive walkthrough at any time.
+
+### 2. Patient Journey (`patient@carepilot.local`)
+- **Home (`/app/home`)**: Shows the **Care Progress Bar** (`Booked → Visit → Medicines → Paid`) and quick action cards.
+- **Symptoms (`/app/health-interviews/new`)**: Patients type or speak their symptoms. CarePilot routes them to the right department (Gemini AI with automatic rules fallback).
+- **Visits (`/app/appointments`)**: View scheduled visits in **List**, **Calendar**, or **Waiting Queue** mode, and reschedule or cancel when needed.
+- **Lab Reports (`/app/reports`)**: Upload lab PDFs/images; the clinic and assigned doctor are notified automatically.
+- **Medicines & Pharmacy (`/app/prescriptions`, `/app/pharmacy`)**: View issued prescriptions, listen to voice playback, generate AI medicine explanations, and order medicines.
+- **Payments (`/app/payments`)**: Pay consultation and medicine fees online (Razorpay) or at the clinic desk, and download **PDF invoices** in EN/HI/TA.
+- **My Journey (`/app/journey`)**: Full timeline of care events with a downloadable **Care Report PDF** grouped by symptom episode.
+
+### 3. Doctor Journey (`doctor@carepilot.local` / `pulm@carepilot.local`)
+- **Doctor Desk (`/app/doctor-dashboard`)**: View assigned patients, latest symptom intake, AI patient briefing, and lab reports.
+- **Specialist Referrals**: Suggest another specialist doctor directly from the Doctor Desk and optionally book their slot; patient, target doctor, and admin are notified.
+- **Visits (`/app/appointments`)**: Mark patients as **Attended** or **Not attended**, record discussion summaries and revisit dates, and jump straight into issuing a prescription.
+- **Prescriptions (`/app/prescriptions/new`)**: Write structured prescriptions from pharmacy stock **or** upload a photo/PDF of a handwritten prescription for automatic OCR extraction.
+- **AI Scoreboard & Analytics (`/app/ai-lab`, `/app/analytics`)**: Review AI routing accuracy and clinical metrics.
+
+### 4. Medical / Pharmacy Journey (`medical@carepilot.local`)
+- **Pharmacy Desk (`/app/pharmacy`)**: Fulfill issued prescriptions, manage medicine inventory, monitor low-stock alerts, and dispense medicines (which automatically creates the Medicine Fee bill).
+- **Prescriptions (`/app/prescriptions`)**: Review issued prescriptions ready for dispensing.
+- **Payments (`/app/payments`)**: Collect medicine fees at the pharmacy desk (Cash / UPI / Card) and mark bills as received.
+- **Patients & Symptoms (`/app/patients`, `/app/health-interviews`)**: View patient records and intake context (read-only).
+
+### 5. Admin / Operations Journey (`admin@carepilot.local`)
+- **Today Board (`/app/home`)**: Live operational overview — pending fees, low pharmacy stock, unread alerts, and today's waiting queue.
+- **People & Visits (`/app/patients`, `/app/doctors`, `/app/appointments`)**: Manage patients, onboard doctors, and oversee clinic scheduling.
+- **Website Leads (`/app/guest-bookings`, `/app/contact-enquiries`)**: Track guest appointment bookings and contact form enquiries from the public website.
+- **Payments & Reminders (`/app/payments`, `/app/follow-ups`)**: Send payment reminders with guest pay links, collect desk payments, and track follow-ups.
+- **Analytics & System Status (`/app/analytics`, `/app/ai-lab`, `/app/integration`)**: Monitor revenue, department load, AI routing performance, and live REST/DB/LLM health.
 
 ---
 
-## Screenshare (~14 min)
-
-### Patient — `patient@carepilot.local`
-1. Language **EN / हिन्दी / தமிழ்** (landing, login, app chrome, nav, key pages)  
-2. Home journey: Booked → Visit → Rx → Paid  
-3. Symptoms → Suggest & book → Auto-book  
-4. Visits: List / Calendar / Waiting queue · Reschedule  
-5. **Lab reports** (More / Home card) — PDF/images only — notifies admin, doctor, patient  
-6. **Journey → Download care report PDF** — **grouped by symptom** (visits + medicines under each symptom episode)  
-7. Pay → **Razorpay test checkout** or staff **Mark received** at desk · **Combined pay** when both fees pending  
-8. **Invoice PDF** (`.pdf`, EN/HI/TA labels) · receipt email if SMTP configured  
-9. Staff **Remind** includes one-click **guest pay link** (`/pay/:token`, no login)
-
-### Doctor — `pulm@carepilot.local` or `doctor@carepilot.local`
-1. **Home Today board** · Nav: Desk · Visits · Medicines · **Payments** · Patients  
-2. Complete visit → Issue Rx · **Fee pending** badge on visits  
-3. Desk → **Suggest another doctor** (+ optional book slot) → referred MD gets prior lab visibility  
-4. **Payments** → Mark received · Remind (pay link in email)  
-5. **New prescription** page: **Upload prescription scan** (images/PDF/DOC/DOCX) — separate from lab  
-6. Lab page shows ACL note if not referred  
-
-### Medical — `medical@carepilot.local`
-**Home Today board** · Pharmacy · Give → Medicine fee · **Payments → desk collect** · stock requests  
-
-### Admin — `admin@carepilot.local`
-Today board first · **Razorpay gateway** (test keys in `.env`) · pay reminders · lab/Rx uploads · one Analytics  
-
-**Story line:** Sick → Suggest → Book → Visit → (Suggest next doctor?) → Rx / scan → Medicine → **Pay (online or desk)** · Care PDF by symptom · EN/HI/TA
-
----
-
-## Payments demo (Razorpay test)
-
-| Step | Who | Action |
-|------|-----|--------|
-| 1 | Admin/Doctor/Medical | Complete visit + Issue Rx → Medical **Give** → pending fees appear |
-| 2 | Patient | **Pay now** (Razorpay test card) or skip if staff collects |
-| 3 | Staff | **Mark received** (cash/UPI/card) on Payments |
-| 4 | Staff | **Remind** → email with guest pay link |
-| 5 | Anyone | Open `/pay/:token` in incognito → pay without login |
-
-`.env`: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` (test keys). Webhook: `POST /api/payments/gateway/webhook`.
-
----
-
-## Separate uploads
-
-| What | Where | Formats |
-|------|--------|---------|
-| Lab report | `/app/reports` | PDF, images, text |
-| Prescription scan | `/app/prescriptions/new` | Images, PDF, DOC/DOCX, TXT… |
-
----
-
-## Referral ACL
-
-- Doctor A suggests Doctor B (after visit) → optional book  
-- Doctor B sees **previous doctors’ lab reports** only when referred  
-- Without referral: only own-care-window reports  
-
----
-
-## Primary nav priority
-
-| Role | Order |
-|------|-------|
-| Patient | Home · Symptoms · Visits · Medicines · Payments |
-| Doctor | Doctor desk · Visits · Medicines · **Payments** · Patients · Symptoms |
-| Medical | Pharmacy · Prescriptions · **Payments** · Patients · Symptoms |
-| Admin | Today board · Patients · Visits · Payments · Doctors |
-
----
-
-## Ask AI
-
-Knows: languages, symptom-grouped care PDF, invoice PDF, Razorpay/desk pay, guest pay link, Today board, lab vs Rx upload, suggest/book doctor, prior-report ACL, Complete→Rx.
+## Separate Role Guides
+- [Patient Role Guide](./DEMO_GUIDE_PATIENT.md)
+- [Doctor Role Guide](./DEMO_GUIDE_DOCTOR.md)
+- [Medical / Pharmacy Role Guide](./DEMO_GUIDE_MEDICAL.md)
+- [Admin / Operations Role Guide](./DEMO_GUIDE_ADMIN.md)
