@@ -6,17 +6,21 @@ import { fetchContactEnquiries, updateContactEnquiry } from '../api/client'
 
 export default function ContactEnquiriesPage() {
   const [data, setData] = useState(null)
+  const [loading, setLoading] = useState(true)
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
   const [busyId, setBusyId] = useState(null)
 
   async function load(nextStatus = status) {
+    setLoading(true)
     setError('')
     try {
       const res = await fetchContactEnquiries({ status: nextStatus || undefined })
       setData(res?.data ?? null)
     } catch (err) {
       setError(err?.response?.data?.message || err.message || 'Failed to load enquiries')
+    } finally {
+      setLoading(false)
     }
   }
 

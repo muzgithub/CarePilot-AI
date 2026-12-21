@@ -7,17 +7,21 @@ import { fetchGuestBookings, updateGuestBooking } from '../api/client'
 
 export default function GuestBookingsPage() {
   const [data, setData] = useState(null)
+  const [loading, setLoading] = useState(true)
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
   const [busyId, setBusyId] = useState(null)
 
   async function load(nextStatus = status) {
+    setLoading(true)
     setError('')
     try {
       const res = await fetchGuestBookings({ status: nextStatus || undefined })
       setData(res?.data ?? null)
     } catch (err) {
       setError(err?.response?.data?.message || err.message || 'Failed to load guest bookings')
+    } finally {
+      setLoading(false)
     }
   }
 

@@ -271,7 +271,7 @@ export default function DoctorDashboardPage() {
         <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
           <h2 className="text-sm font-medium text-slate-300">Schedule</h2>
           <div className="mt-4 space-y-3">
-            {schedule.length === 0 && (
+            {!loading && schedule.length === 0 && (
               <p className="text-sm text-slate-500">No appointments in schedule.</p>
             )}
             {schedule.map((appt) => (
@@ -324,7 +324,7 @@ export default function DoctorDashboardPage() {
 
           <h2 className="mt-6 text-sm font-medium text-slate-300">Assigned patients</h2>
           <div className="mt-3 space-y-2">
-            {(overview?.assigned_patients || []).length === 0 && (
+            {!loading && (overview?.assigned_patients || []).length === 0 && (
               <p className="text-sm text-slate-500">No patients assigned yet.</p>
             )}
             {(overview?.assigned_patients || []).map((p) => (

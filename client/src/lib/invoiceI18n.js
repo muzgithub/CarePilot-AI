@@ -18,7 +18,7 @@ export const INVOICE_I18N = {
     status: 'Status',
     payment: 'Payment',
     doctor: 'Doctor',
-    paid: 'PAID ✓',
+    paid: 'PAID',
     type: 'Type',
   },
   ta: {

@@ -696,29 +696,6 @@ function StaffPaymentsView() {
       {message && <p className="cp-alert cp-alert-success mb-4">{message}</p>}
       {error && <p className="cp-alert cp-alert-error mb-4">{error}</p>}
 
-      {!loading && statusFilter === 'pending' && pendingRows.length > 0 && (
-        <section className="cp-erp-panel mb-4 space-y-3">
-          <h2 className="cp-erp-panel-title">⏳ Pending collection ({pendingRows.length})</h2>
-          <p className="text-sm" style={{ color: 'var(--cp-muted)' }}>
-            {canCollect
-              ? 'Mark payment received at desk — your name is saved on the receipt.'
-              : 'Send reminders to patients with unpaid bills.'}
-          </p>
-          <div className="space-y-2">
-            {pendingRows.slice(0, 5).map((p) => (
-              <StaffPendingRow
-                key={p.id}
-                payment={p}
-                busy={busyId === p.id}
-                canCollect={canCollect}
-                onRemind={() => handleRemind(p.id)}
-                onCollect={() => setManualTarget(p)}
-              />
-            ))}
-          </div>
-        </section>
-      )}
-
       <section className="cp-erp-panel space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h2 className="cp-erp-panel-title">Payment ledger</h2>

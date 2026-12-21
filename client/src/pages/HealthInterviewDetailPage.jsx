@@ -433,25 +433,29 @@ export default function HealthInterviewDetailPage() {
       </div>
 
       <section
-        className={`rounded-2xl border p-5 shadow-lg ${
-          interview.doctor_booked || interview.booking
-            ? 'border-teal-500/40 bg-teal-500/10 shadow-teal-950/10'
-            : 'border-teal-500/50 bg-gradient-to-br from-teal-500/15 via-slate-900/80 to-slate-900/80 shadow-teal-950/20'
-        }`}
+        className="cp-card p-5"
+        style={{
+          borderColor: 'var(--cp-accent)',
+          background:
+            'linear-gradient(135deg, color-mix(in srgb, var(--cp-accent) 12%, var(--cp-bg-elevated)), var(--cp-bg-elevated))',
+        }}
       >
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 flex-1 space-y-1">
-            <p className="text-xs font-semibold uppercase tracking-wide text-teal-300">
+            <p
+              className="text-xs font-semibold uppercase tracking-wide"
+              style={{ color: 'var(--cp-accent)' }}
+            >
               {interview.doctor_booked || interview.booking
                 ? 'Visit booked'
                 : 'Next step · Book care'}
             </p>
-            <h2 className="text-lg font-semibold text-slate-50">
+            <h2 className="text-lg font-bold" style={{ color: 'var(--cp-text)' }}>
               {interview.doctor_booked || interview.booking
                 ? 'Doctor booked'
                 : 'Suggested doctors & book'}
             </h2>
-            <p className="text-sm text-slate-300">
+            <p className="text-sm" style={{ color: 'var(--cp-muted)' }}>
               {interview.doctor_booked || interview.booking
                 ? `${interview.booking?.doctor_name || 'Clinician'} · ${
                     interview.booking?.appointment_number || 'Visit'
@@ -465,7 +469,7 @@ export default function HealthInterviewDetailPage() {
                   : 'See doctors matched to this interview, check availability, then auto-book the next slot or book manually.'}
             </p>
             {!(interview.doctor_booked || interview.booking) && recommendation?.source && (
-              <p className="text-xs text-slate-500">
+              <p className="text-xs" style={{ color: 'var(--cp-faint)' }}>
                 Source:{' '}
                 <span className={`rounded px-1.5 py-0.5 text-xs ${llmSourceBadgeClass(recommendation.source)}`}>
                   {llmSourceLabel(recommendation.source)}
@@ -474,16 +478,13 @@ export default function HealthInterviewDetailPage() {
             )}
           </div>
           {interview.doctor_booked || interview.booking ? (
-            <Link
-              to="/app/appointments"
-              className="cp-teal-surface inline-flex shrink-0 items-center justify-center rounded-xl px-5 py-3 text-sm font-semibold hover:opacity-90"
-            >
+            <Link to="/app/appointments" className="cp-btn cp-btn-primary shrink-0">
               View appointments →
             </Link>
           ) : canBook ? (
             <Link
               to={`/app/health-interviews/${id}/suggest-book`}
-              className="inline-flex shrink-0 items-center justify-center rounded-xl bg-teal-500 px-5 py-3 text-sm font-semibold text-slate-950 hover:bg-teal-400"
+              className="cp-btn cp-btn-primary shrink-0"
             >
               Open suggest & book →
             </Link>
@@ -491,31 +492,42 @@ export default function HealthInterviewDetailPage() {
         </div>
       </section>
 
-      <div ref={feedbackRef} className="rounded-xl border border-amber-700/40 bg-amber-950/20 px-4 py-3 text-sm text-amber-200">
+      <div
+        ref={feedbackRef}
+        className="cp-alert text-sm"
+        style={{
+          borderColor: 'var(--cp-warn-border)',
+          background: 'var(--cp-warn-bg)',
+          color: 'var(--cp-warn-text)',
+        }}
+      >
         {interview.disclaimer}
       </div>
 
-      {error && (
-        <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
-          {error}
-        </div>
-      )}
+      {error && <div className="cp-alert cp-alert-error text-sm">{error}</div>}
       {message && (
-        <div className="cp-teal-surface rounded-xl px-4 py-3 text-sm">
+        <div
+          className="cp-alert text-sm"
+          style={{
+            borderColor: 'var(--cp-accent)',
+            background: 'var(--cp-surface-2)',
+            color: 'var(--cp-text)',
+          }}
+        >
           {message}
         </div>
       )}
       {(activeAssignment || agentResult?.assignment) && (
-        <div className="cp-teal-surface rounded-2xl px-4 py-4">
+        <div className="cp-card p-4" style={{ borderColor: 'var(--cp-accent)' }}>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-teal-500 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-slate-950">
+            <span className="cp-badge" style={{ borderColor: 'var(--cp-accent)', color: 'var(--cp-accent)' }}>
               Doctor assigned
             </span>
-            <span className="text-sm font-medium cp-teal-surface-muted">
+            <span className="text-sm font-semibold" style={{ color: 'var(--cp-text)' }}>
               {(activeAssignment || agentResult.assignment)?.doctor_name || 'Clinician'}
             </span>
           </div>
-          <p className="mt-2 text-sm cp-teal-surface-muted">
+          <p className="mt-2 text-sm" style={{ color: 'var(--cp-muted)' }}>
             {(activeAssignment || agentResult.assignment)?.doctor_department ||
               (activeAssignment || agentResult.assignment)?.recommended_department ||
               'Care team'}
@@ -526,18 +538,18 @@ export default function HealthInterviewDetailPage() {
               ? ` · Patient ${(activeAssignment || agentResult.assignment).patient_code}`
               : ''}
           </p>
-          <p className="mt-1 text-xs cp-teal-surface-subtle">
+          <p className="mt-1 text-xs" style={{ color: 'var(--cp-faint)' }}>
             Status: {(activeAssignment || agentResult.assignment)?.status || 'active'}
           </p>
         </div>
       )}
 
-      <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 space-y-3 text-sm">
+      <section className="cp-card space-y-3 p-6 text-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-medium text-slate-300">Patient</h2>
-          <span className="cp-teal-chip capitalize">
-            {interview.status}
-          </span>
+          <h2 className="text-sm font-semibold" style={{ color: 'var(--cp-text)' }}>
+            Patient
+          </h2>
+          <span className="cp-badge capitalize">{interview.status}</span>
         </div>
         <dl className="space-y-0">
           <Row label="Name" value={interview.patient?.full_name || interview.patient_name} />
@@ -553,7 +565,7 @@ export default function HealthInterviewDetailPage() {
         </dl>
       </section>
 
-      <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 space-y-3 text-sm">
+      <section className="cp-card p-6 space-y-3 text-sm">
         <h2 className="text-sm font-medium text-slate-300">Symptoms & intake (patient entered)</h2>
         <dl className="space-y-0">
           <Row label="Symptoms" value={interview.symptoms} />
@@ -797,7 +809,7 @@ export default function HealthInterviewDetailPage() {
       </section>
       )}
 
-      <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 space-y-5">
+      <section className="cp-card p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-sm font-medium text-slate-300">Lifestyle</h2>
           {analysis && (
@@ -831,7 +843,7 @@ export default function HealthInterviewDetailPage() {
         )}
       </section>
 
-      <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 space-y-4">
+      <section className="cp-card p-6 space-y-4">
         <h2 className="text-sm font-medium text-slate-300">Suggested department</h2>
         {!recommendation && (
           <p className="text-sm text-slate-500">
@@ -893,7 +905,7 @@ export default function HealthInterviewDetailPage() {
       </section>
 
       {isAdmin && (
-        <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 space-y-4">
+        <section className="cp-card p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-sm font-medium text-slate-300">Assign doctor</h2>
