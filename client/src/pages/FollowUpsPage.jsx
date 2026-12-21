@@ -210,7 +210,7 @@ export default function FollowUpsPage() {
             Due now: {upcoming?.due_now_count ?? 0}
           </p>
         </div>
-        {(upcoming?.items || []).length === 0 && (
+        {!loading && (upcoming?.items || []).length === 0 && (
           <p className="text-sm text-slate-500">No upcoming reminders.</p>
         )}
         <div className="space-y-2">

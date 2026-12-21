@@ -407,7 +407,7 @@ function MedicalDesk() {
             ))}
           </div>
 
-          {list.length === 0 && (
+          {board && list.length === 0 && (
             <p
               className="rounded-2xl border border-dashed px-4 py-10 text-center text-sm"
               style={{ borderColor: 'var(--cp-border)', color: 'var(--cp-faint)' }}
@@ -1463,7 +1463,7 @@ function StaffPharmacy() {
 
           {statusView === 'patient' && (
             <div className="space-y-3">
-              {(statusBoard?.by_patient || []).length === 0 && (
+              {statusBoard && (statusBoard?.by_patient || []).length === 0 && (
                 <p className="text-sm text-slate-500">No issued prescriptions found.</p>
               )}
               {(statusBoard?.by_patient || []).map((p) => (
@@ -1540,7 +1540,7 @@ function StaffPharmacy() {
 
           {statusView === 'prescription' && (
             <div className="space-y-3">
-              {(statusBoard?.by_prescription || []).length === 0 && (
+              {statusBoard && (statusBoard?.by_prescription || []).length === 0 && (
                 <p className="text-sm text-slate-500">No issued prescriptions found.</p>
               )}
               {(statusBoard?.by_prescription || []).map((rx) => (
@@ -2115,15 +2115,121 @@ function StaffPharmacy() {
       )}
 
       {tab === 'stock' && canManageInv && stock && (
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 space-y-3">
-          <p className="text-sm text-slate-400">
-            {stock.summary?.medicine_count} medicines · {stock.summary?.low_stock_count} low stock
-          </p>
-          {(stock.low_stock_items || []).map((m) => (
-            <p key={m.id} className="text-sm text-amber-200">
-              {m.name}: {m.stock_qty} left
-            </p>
-          ))}
+        <div className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div className="cp-card p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--cp-muted)' }}>
+                Total medicines
+              </p>
+              <p className="mt-1 text-2xl font-bold" style={{ color: 'var(--cp-accent)' }}>
+                {stock.totals?.medicines ?? stock.items?.length ?? 0}
+              </p>
+            </div>
+            <div className="cp-card p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--cp-muted)' }}>
+                Total units in stock
+              </p>
+              <p className="mt-1 text-2xl font-bold" style={{ color: 'var(--cp-text)' }}>
+                {stock.totals?.units ?? 0}
+              </p>
+            </div>
+            <div className="cp-card p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--cp-muted)' }}>
+                Low stock alerts
+              </p>
+              <p className="mt-1 text-2xl font-bold" style={{ color: 'var(--cp-danger)' }}>
+                {stock.totals?.low_stock ?? stock.low_stock?.length ?? 0}
+              </p>
+            </div>
+          </div>
+
+          {(stock.low_stock || []).length > 0 && (
+            <section
+              className="cp-card space-y-2 p-5"
+              style={{ borderColor: 'var(--cp-warn-border)', background: 'var(--cp-warn-bg)' }}
+            >
+              <h2 className="text-sm font-semibold" style={{ color: 'var(--cp-warn-text)' }}>
+                Low stock medicines ({stock.low_stock.length})
+              </h2>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {stock.low_stock.map((m) => (
+                  <div
+                    key={m.id}
+                    className="flex items-center justify-between rounded-lg border px-3 py-2 text-sm"
+                    style={{ borderColor: 'var(--cp-warn-border)', background: 'var(--cp-bg-elevated)' }}
+                  >
+                    <div>
+                      <p className="font-medium" style={{ color: 'var(--cp-text)' }}>
+                        {m.name} {m.strength ? `(${m.strength})` : ''}
+                      </p>
+                      <p className="text-xs" style={{ color: 'var(--cp-muted)' }}>
+                        {m.sku} · Reorder at {m.reorder_level}
+                      </p>
+                    </div>
+                    <span className="cp-badge" style={{ color: 'var(--cp-danger)' }}>
+                      {m.stock_qty} left
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          <section className="cp-card overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="cp-table">
+                <thead>
+                  <tr>
+                    <th>SKU</th>
+                    <th>Medicine</th>
+                    <th>Form</th>
+                    <th>Price</th>
+                    <th>Stock</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(stock.items || []).map((m) => (
+                    <tr key={m.id}>
+                      <td className="font-mono text-xs" style={{ color: 'var(--cp-accent)' }}>
+                        {m.sku}
+                      </td>
+                      <td>
+                        <p className="font-medium" style={{ color: 'var(--cp-text)' }}>
+                          {m.name}
+                        </p>
+                        {m.strength ? (
+                          <p className="text-xs" style={{ color: 'var(--cp-muted)' }}>
+                            {m.strength}
+                          </p>
+                        ) : null}
+                      </td>
+                      <td style={{ color: 'var(--cp-muted)' }}>{m.form}</td>
+                      <td style={{ color: 'var(--cp-text)' }}>₹{Number(m.unit_price || 0).toFixed(2)}</td>
+                      <td className="font-semibold" style={{ color: 'var(--cp-text)' }}>
+                        {m.stock_qty}
+                      </td>
+                      <td>
+                        <span
+                          className="cp-badge"
+                          style={m.is_low_stock ? { color: 'var(--cp-danger)' } : { color: 'var(--cp-accent)' }}
+                        >
+                          {m.is_low_stock ? 'Low stock' : 'In stock'}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                  {(stock.items || []).length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="py-6 text-center text-sm" style={{ color: 'var(--cp-muted)' }}>
+                        No medicines in stock yet.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
         </div>
       )}
     </main>

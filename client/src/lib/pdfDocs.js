@@ -182,14 +182,17 @@ async function drawLineItemsTable(doc, y, lineItems) {
   return y + 4
 }
 
-async function drawTotals(doc, y, subtotal, method, reference, channelLabel, payment) {
-  y = ensureSpace(doc, y, 44)
-  doc.setDrawColor(...BRAND.border)
-  doc.line(110, y, 196, y)
-  y += 8
+function paymentChannelShort(payment) {
+  if (payment.payment_channel === 'razorpay') return 'Online (Razorpay)'
+  if (payment.payment_channel === 'manual') return 'Manual desk'
+  return 'Demo checkout'
+}
+
+async function drawTotals(doc, y, subtotal, method, reference, _channelLabel, payment) {
+  y = ensureSpace(doc, y, 56)
   const rows = [
     ['Subtotal', formatINRNumber(subtotal)],
-    ['Payment channel', String(channelLabel || '-')],
+    ['Payment channel', paymentChannelShort(payment || {})],
     ['Method', String(method || '-').toUpperCase()],
   ]
   if (payment?.received_by_name) {
@@ -200,33 +203,45 @@ async function drawTotals(doc, y, subtotal, method, reference, channelLabel, pay
   }
   if (reference) rows.push(['Reference', reference])
   if (payment?.gateway_payment_id) rows.push(['Gateway ID', payment.gateway_payment_id])
+
+  const cardX = 100
+  const cardW = 96
+  const cardH = rows.length * 7.5 + 8
+  doc.setFillColor(248, 250, 252)
+  doc.setDrawColor(...BRAND.border)
+  doc.roundedRect(cardX, y, cardW, cardH, 2.5, 2.5, 'FD')
+
+  let ry = y + 7
   for (const [label, val] of rows) {
     doc.setFont('helvetica', 'normal')
-    doc.setFontSize(9)
+    doc.setFontSize(8.5)
     doc.setTextColor(...BRAND.slate)
-    doc.text(label, 112, y)
+    doc.text(label, cardX + 5, ry)
     doc.setFont('helvetica', 'bold')
     doc.setTextColor(15, 23, 42)
     if (label === 'Subtotal') {
-      await drawPdfINR(doc, 194, y, subtotal, { align: 'right', fontSize: 9 })
+      await drawPdfINR(doc, cardX + cardW - 5, ry, subtotal, { align: 'right', fontSize: 8.5 })
     } else {
-      doc.text(String(val), 194, y, { align: 'right', maxWidth: 78 })
+      doc.text(String(val), cardX + cardW - 5, ry, { align: 'right', maxWidth: 56 })
     }
-    y += 7
+    ry += 7.5
   }
-  y += 2
+
+  const totalY = y + cardH + 4
+  doc.setFillColor(15, 23, 42)
+  doc.roundedRect(cardX, totalY, cardW, 14, 2.5, 2.5, 'F')
   doc.setFillColor(...BRAND.tealDark)
-  doc.roundedRect(110, y, 86, 14, 2, 2, 'F')
+  doc.roundedRect(cardX, totalY, 4, 14, 1, 1, 'F')
   doc.setFont('helvetica', 'bold')
-  doc.setFontSize(12)
+  doc.setFontSize(11)
   doc.setTextColor(255, 255, 255)
-  doc.text('TOTAL PAID', 114, y + 9)
-  await drawPdfINR(doc, 192, y + 9, subtotal, {
+  doc.text('TOTAL PAID', cardX + 9, totalY + 9)
+  await drawPdfINR(doc, cardX + cardW - 5, totalY + 9, subtotal, {
     align: 'right',
     fontSize: 12,
-    color: [255, 255, 255],
+    color: [20, 184, 166],
   })
-  return y + 22
+  return totalY + 22
 }
 
 function formatPaidAt(value) {
