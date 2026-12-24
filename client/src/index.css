@@ -4458,3 +4458,128 @@ a:focus-visible {
 .cp-manual-collect-modal .cp-payments-method {
   width: 100%;
 }
+
+/* Glass loading states */
+.cp-glass-loader {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 1.25rem 0;
+}
+
+.cp-glass-loader--page {
+  min-height: min(68vh, 34rem);
+  padding: 2rem 1rem;
+}
+
+.cp-glass-loader--inline {
+  padding: 0.5rem 0;
+}
+
+.cp-glass-loader-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+  min-width: min(100%, 17rem);
+  padding: 1.4rem 1.7rem 1.35rem;
+  overflow: hidden;
+  border-radius: 1.25rem;
+  border: 1px solid color-mix(in srgb, var(--cp-border) 72%, transparent);
+  background:
+    linear-gradient(
+      160deg,
+      color-mix(in srgb, var(--cp-bg-elevated) 72%, transparent) 0%,
+      color-mix(in srgb, var(--cp-accent) 10%, transparent) 100%
+    );
+  box-shadow:
+    0 18px 40px color-mix(in srgb, var(--cp-bg) 35%, transparent),
+    inset 0 1px 0 color-mix(in srgb, #fff 28%, transparent);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+}
+
+.cp-glass-loader-card--list {
+  align-items: stretch;
+  width: min(100%, 42rem);
+  min-width: 0;
+  padding: 1.15rem 1.2rem 1.2rem;
+}
+
+.cp-glass-loader-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.cp-glass-loader-orbit {
+  position: relative;
+  width: 2.35rem;
+  height: 2.35rem;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  border: 2px solid color-mix(in srgb, var(--cp-accent) 22%, transparent);
+  border-top-color: var(--cp-accent);
+  border-right-color: var(--cp-accent-2);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--cp-accent) 35%, transparent);
+  animation: cp-glass-spin 0.85s linear infinite;
+}
+
+.cp-glass-loader-orbit::after {
+  content: '';
+  position: absolute;
+  inset: 0.38rem;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--cp-accent) 16%, transparent);
+  filter: blur(0.5px);
+}
+
+.cp-glass-loader-label {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--cp-text);
+}
+
+.cp-glass-loader-rows {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.cp-glass-loader-row {
+  height: 2.55rem;
+  border-radius: 0.8rem;
+  border: 1px solid color-mix(in srgb, var(--cp-border) 55%, transparent);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--cp-bg-soft) 70%, transparent) 0%,
+    color-mix(in srgb, var(--cp-accent) 18%, transparent) 45%,
+    color-mix(in srgb, var(--cp-bg-soft) 70%, transparent) 100%
+  );
+  background-size: 220% 100%;
+  animation: cp-glass-shimmer 1.35s ease-in-out infinite;
+}
+
+.cp-glass-loader-row:nth-child(2) { animation-delay: 0.08s; }
+.cp-glass-loader-row:nth-child(3) { animation-delay: 0.16s; }
+.cp-glass-loader-row:nth-child(4) { animation-delay: 0.24s; }
+.cp-glass-loader-row:nth-child(5) { animation-delay: 0.32s; }
+
+@keyframes cp-glass-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes cp-glass-shimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cp-glass-loader-orbit,
+  .cp-glass-loader-row {
+    animation: none;
+  }
+}

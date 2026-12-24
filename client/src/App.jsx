@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import AppLayout from './components/AppLayout'
 import DemoTourOverlay from './components/DemoTourOverlay'
+import GlassLoader from './components/GlassLoader'
 import ProtectedRoute from './components/ProtectedRoute'
 import RoleHomeRedirect from './components/RoleHomeRedirect'
 import PublicSiteLayout from './components/PublicSiteLayout'
@@ -51,11 +52,7 @@ const ContactEnquiriesPage = lazy(() => import('./pages/ContactEnquiriesPage'))
 const GuestBookingsPage = lazy(() => import('./pages/GuestBookingsPage'))
 
 function PageLoader() {
-  return (
-    <main className="mx-auto max-w-lg px-6 py-16 text-center" style={{ color: 'var(--cp-muted)' }}>
-      Loading…
-    </main>
-  )
+  return <GlassLoader variant="page" label="Loading page…" />
 }
 
 function Lazy({ children }) {

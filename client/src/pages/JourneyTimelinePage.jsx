@@ -3,6 +3,7 @@ import { downloadCareReportPdf } from '../lib/pdfDocs'
 import { useEffect, useState } from 'react'
 import { fetchCareReport, fetchJourneyTimeline, fetchPatients } from '../api/client'
 import AppPageShell from '../components/AppPageShell'
+import GlassLoader from '../components/GlassLoader'
 import CareProgressBar from '../components/CareProgressBar'
 import { useAuth } from '../context/AuthContext'
 
@@ -37,16 +38,23 @@ export default function JourneyTimelinePage() {
       load()
       return
     }
-    fetchPatients({ page: 1, perPage: 50 }).then((res) => {
-      const items = res?.data?.items || []
-      setPatients(items)
-      const pat0001 = items.find((p) => p.patient_code === 'PAT-0001')
-      if (pat0001) {
-        setPatientId(String(pat0001.id))
-      } else if (items[0]) {
-        setPatientId(String(items[0].id))
-      }
-    })
+    fetchPatients({ page: 1, perPage: 50 })
+      .then((res) => {
+        const items = res?.data?.items || []
+        setPatients(items)
+        const pat0001 = items.find((p) => p.patient_code === 'PAT-0001')
+        if (pat0001) {
+          setPatientId(String(pat0001.id))
+        } else if (items[0]) {
+          setPatientId(String(items[0].id))
+        } else {
+          setLoading(false)
+        }
+      })
+      .catch((err) => {
+        setError(err?.response?.data?.message || err.message || 'Failed to load patients')
+        setLoading(false)
+      })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isPatient])
 
@@ -121,18 +129,7 @@ export default function JourneyTimelinePage() {
     >
       {error && <p className="cp-alert cp-alert-error">{error}</p>}
 
-      {loading && (
-        <div className="space-y-4" aria-busy="true" aria-label="Loading journey">
-          <div className="cp-card h-28 animate-pulse p-5" style={{ background: 'var(--cp-surface-2)' }} />
-          {[0, 1, 2].map((i) => (
-            <div
-              key={i}
-              className="cp-card h-20 animate-pulse p-4"
-              style={{ background: 'var(--cp-surface-2)' }}
-            />
-          ))}
-        </div>
-      )}
+      {loading && <GlassLoader variant="list" label="Loading patient journey…" />}
 
       {!loading && data && (
         <>

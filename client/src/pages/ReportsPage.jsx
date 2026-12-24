@@ -7,6 +7,7 @@ import {
   resummarizeReport,
   uploadReport,
 } from '../api/client'
+import GlassLoader from '../components/GlassLoader'
 import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../context/LanguageContext'
 
@@ -225,7 +226,7 @@ export default function ReportsPage() {
             {t('labReports')}
           </div>
           <div className="divide-y divide-slate-800">
-            {loading && <p className="px-4 py-6 text-sm text-slate-500">{t('loading')}</p>}
+            {loading && <GlassLoader variant="list" label="Loading lab reports…" />}
             {!loading && items.length === 0 && (
               <p className="px-4 py-6 text-sm text-slate-500">No lab reports yet.</p>
             )}

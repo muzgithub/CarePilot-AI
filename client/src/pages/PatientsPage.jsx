@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { deletePatient, fetchPatients } from '../api/client'
+import GlassLoader from '../components/GlassLoader'
 import { useAuth } from '../context/AuthContext'
 
 const STAFF = ['admin', 'navigator', 'doctor']
@@ -92,6 +93,9 @@ export default function PatientsPage() {
 
       {error && <p className="text-sm text-red-400">{error}</p>}
 
+      {loading ? (
+        <GlassLoader variant="list" label="Loading patients…" />
+      ) : (
       <section className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/70">
         <div className="overflow-x-auto">
           <table className="min-w-full text-left text-sm">
@@ -107,22 +111,14 @@ export default function PatientsPage() {
               </tr>
             </thead>
             <tbody>
-              {loading && (
-                <tr>
-                  <td colSpan={7} className="px-4 py-8 text-slate-500">
-                    Loading patients...
-                  </td>
-                </tr>
-              )}
-              {!loading && items.length === 0 && (
+              {items.length === 0 && (
                 <tr>
                   <td colSpan={7} className="px-4 py-8 text-slate-500">
                     No patients found.
                   </td>
                 </tr>
               )}
-              {!loading &&
-                items.map((p) => (
+              {items.map((p) => (
                   <tr key={p.id} className="border-t border-slate-800/80">
                     <td className="px-4 py-3 font-mono text-xs text-teal-300">{p.patient_code}</td>
                     <td className="px-4 py-3">{p.full_name}</td>
@@ -189,8 +185,9 @@ export default function PatientsPage() {
           </table>
         </div>
       </section>
+      )}
 
-      {pagination && (
+      {!loading && pagination && (
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-slate-400">
           <p>
             Page {pagination.page} of {pagination.total_pages} · {pagination.total} total

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { fetchAiSmokeTest, fetchHealth, fetchIntegrationStatus } from '../api/client'
+import GlassLoader from '../components/GlassLoader'
 
 const MODULE_LINKS = [
   { to: '/app/home', label: 'Home' },
@@ -81,7 +82,7 @@ export default function IntegrationPage() {
       </div>
 
       {error && <p className="text-sm text-red-400">{error}</p>}
-      {loading && <p className="text-slate-400">Running integration checks...</p>}
+      {loading && <GlassLoader variant="list" label="Running integration checks…" />}
 
       {!loading && status && (
         <>

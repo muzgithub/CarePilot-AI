@@ -16,6 +16,7 @@ import {
   simulatePayment,
   verifyPaymentGateway,
 } from '../api/client'
+import GlassLoader from '../components/GlassLoader'
 import ManualCollectModal from '../components/ManualCollectModal'
 import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../context/LanguageContext'
@@ -309,7 +310,7 @@ function PatientPaymentsView() {
       </div>
 
       {loading ? (
-        <p style={{ color: 'var(--cp-muted)' }}>Loading bills…</p>
+        <GlassLoader variant="list" label="Loading bills…" />
       ) : tab === 'pay' ? (
         <PatientPayPanel
           payable={payable}
@@ -741,7 +742,7 @@ function StaffPaymentsView() {
         </div>
 
         {loading ? (
-          <p style={{ color: 'var(--cp-muted)' }}>Loading…</p>
+          <GlassLoader variant="list" label="Loading payments…" />
         ) : (
           <ResponsiveDataTable
             emptyMessage="No payments match these filters"

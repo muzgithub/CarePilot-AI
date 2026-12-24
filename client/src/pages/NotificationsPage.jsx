@@ -7,6 +7,7 @@ import {
   sendCareReminder,
   sendNotification,
 } from '../api/client'
+import GlassLoader from '../components/GlassLoader'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 
@@ -304,7 +305,7 @@ export default function NotificationsPage() {
         </div>
 
         {loading ? (
-          <p className="text-slate-400">Loading...</p>
+          <GlassLoader variant="list" label="Loading notifications…" />
         ) : (
           <div className="space-y-2">
             {items.map((n) => (

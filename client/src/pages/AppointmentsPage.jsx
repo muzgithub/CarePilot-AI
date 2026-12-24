@@ -6,6 +6,7 @@ import {
   markAppointmentNoShow,
 } from '../api/client'
 import CareProgressBar from '../components/CareProgressBar'
+import GlassLoader from '../components/GlassLoader'
 import FeeStatusBadge from '../components/FeeStatusBadge'
 import PageNextStep from '../components/PageNextStep'
 import RescheduleModal from '../components/RescheduleModal'
@@ -289,7 +290,7 @@ export default function AppointmentsPage() {
       {view === 'queue' && (
         <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 space-y-3">
           <h2 className="text-sm font-semibold text-teal-300">{t('waitingQueue')} · {calDate}</h2>
-          {loading && <p className="text-slate-500">Loading...</p>}
+          {loading && <GlassLoader variant="list" label="Loading waiting queue…" />}
           {!loading && waitingQueue.length === 0 && (
             <p className="text-slate-500">No scheduled visits for this day.</p>
           )}
@@ -319,7 +320,7 @@ export default function AppointmentsPage() {
           <h2 className="text-sm font-semibold text-teal-300">
             {t('calendar')} · {calDate}
           </h2>
-          {loading && <p className="text-slate-500">Loading...</p>}
+          {loading && <GlassLoader variant="list" label="Loading calendar…" />}
           {!loading && calendarByHour.length === 0 && (
             <p className="text-slate-500">No visits on this date.</p>
           )}
@@ -364,8 +365,8 @@ export default function AppointmentsPage() {
               <tbody>
                 {loading && (
                   <tr>
-                    <td colSpan={4} className="px-4 py-8 text-slate-500">
-                      Loading...
+                    <td colSpan={4} className="px-4 py-4">
+                      <GlassLoader variant="list" label="Loading appointments…" />
                     </td>
                   </tr>
                 )}

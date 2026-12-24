@@ -6,6 +6,7 @@ import {
   fetchHealthInterview,
   fetchInterviewDoctorSuggestions,
 } from '../api/client'
+import GlassLoader from '../components/GlassLoader'
 import { useAuth } from '../context/AuthContext'
 import { llmSourceBadgeClass, llmSourceLabel } from '../lib/llmSourceLabel'
 
@@ -180,7 +181,7 @@ export default function InterviewSuggestBookPage() {
         {DISCLAIMER}
       </div>
 
-      {loading && <p className="text-sm text-slate-400">Finding matching doctors...</p>}
+      {loading && <GlassLoader variant="list" label="Finding matching doctors…" />}
       {error && <p className="text-sm text-red-400">{error}</p>}
       {message && <p className="text-sm text-teal-300">{message}</p>}
 

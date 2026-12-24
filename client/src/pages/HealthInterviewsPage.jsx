@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { fetchHealthInterviews } from '../api/client'
+import GlassLoader from '../components/GlassLoader'
 import { useAuth } from '../context/AuthContext'
 
 const DISCLAIMER =
@@ -161,8 +162,8 @@ export default function HealthInterviewsPage() {
           <tbody>
             {loading && (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-slate-500">
-                  Loading interviews...
+                <td colSpan={6} className="px-4 py-4">
+                  <GlassLoader variant="list" label="Loading symptom forms…" />
                 </td>
               </tr>
             )}
@@ -220,7 +221,7 @@ export default function HealthInterviewsPage() {
 
       {/* Mobile cards */}
       <section className="space-y-3 sm:hidden">
-        {loading && <p className="text-sm text-slate-500">Loading interviews...</p>}
+        {loading && <GlassLoader variant="list" label="Loading symptom forms…" />}
         {!loading && items.length === 0 && (
           <p className="rounded-2xl border border-slate-800 bg-slate-900/70 px-4 py-6 text-sm text-slate-500">
             No symptom forms yet.

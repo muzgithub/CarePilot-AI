@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { fetchPayment } from '../api/client'
 import CareProgressBar from '../components/CareProgressBar'
+import GlassLoader from '../components/GlassLoader'
 import { LogoMark } from '../components/CarePilotLogo'
 import PageNextStep from '../components/PageNextStep'
 import { useLanguage } from '../context/LanguageContext'
@@ -51,7 +52,11 @@ export default function PaymentSuccessPage() {
   }, [payment])
 
   if (loading) {
-    return <main className="mx-auto max-w-lg px-6 py-10 text-slate-400">Loading receipt...</main>
+    return (
+      <main className="mx-auto max-w-lg px-6 py-10">
+        <GlassLoader variant="page" label="Loading receipt…" />
+      </main>
+    )
   }
 
   if (error || !payment) {

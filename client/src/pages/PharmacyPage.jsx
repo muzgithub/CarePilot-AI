@@ -21,6 +21,7 @@ import {
   fulfillPharmacyOrder,
   rejectStockRequest,
 } from '../api/client'
+import GlassLoader from '../components/GlassLoader'
 import { useAuth } from '../context/AuthContext'
 
 const MANAGE_INV = ['admin', 'navigator']
@@ -103,8 +104,10 @@ function MedicalDesk() {
   const [view, setView] = useState('patient') // patient | prescription
   const [filter, setFilter] = useState('not_given') // '' | not_given | given | partial
   const [board, setBoard] = useState(null)
+  const [boardReady, setBoardReady] = useState(false)
   const [medicines, setMedicines] = useState([])
   const [requests, setRequests] = useState([])
+  const [stockReady, setStockReady] = useState(false)
   const [selectedId, setSelectedId] = useState('')
   const [selectedRx, setSelectedRx] = useState(null)
   const [qty, setQty] = useState({})
@@ -130,6 +133,8 @@ function MedicalDesk() {
       setBoard(res?.data ?? null)
     } catch (err) {
       setError(err?.response?.data?.message || err.message || 'Could not load list')
+    } finally {
+      setBoardReady(true)
     }
   }
 
@@ -143,6 +148,8 @@ function MedicalDesk() {
       setRequests(reqRes?.data?.items || [])
     } catch (err) {
       setError(err?.response?.data?.message || err.message || 'Could not load stock')
+    } finally {
+      setStockReady(true)
     }
   }
 
@@ -407,7 +414,9 @@ function MedicalDesk() {
             ))}
           </div>
 
-          {board && list.length === 0 && (
+          {!boardReady && <GlassLoader variant="list" label="Loading dispense queue…" />}
+
+          {boardReady && list.length === 0 && (
             <p
               className="rounded-2xl border border-dashed px-4 py-10 text-center text-sm"
               style={{ borderColor: 'var(--cp-border)', color: 'var(--cp-faint)' }}
@@ -698,7 +707,8 @@ function MedicalDesk() {
             <p className="text-sm" style={{ color: 'var(--cp-muted)' }}>
               My requests
             </p>
-            {requests.length === 0 && (
+            {!stockReady && <GlassLoader variant="list" label="Loading stock requests…" />}
+            {stockReady && requests.length === 0 && (
               <p className="text-sm" style={{ color: 'var(--cp-faint)' }}>
                 No requests yet.
               </p>
@@ -876,7 +886,7 @@ function PatientMedicineOrders() {
 
       {error && <p className="text-sm text-red-400">{error}</p>}
       {message && <p className="text-sm text-teal-300">{message}</p>}
-      {loading && <p className="text-sm text-slate-500">Loading...</p>}
+      {loading && <GlassLoader variant="list" label="Loading medicine orders…" />}
 
       {!loading && (
         <form onSubmit={handleOrder} className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
@@ -1041,6 +1051,11 @@ function StaffPharmacy() {
   const [statusBoard, setStatusBoard] = useState(null)
   const [statusView, setStatusView] = useState('patient') // patient | prescription
   const [statusFilter, setStatusFilter] = useState('')
+  const [requestsReady, setRequestsReady] = useState(false)
+  const [ordersReady, setOrdersReady] = useState(false)
+  const [medicinesReady, setMedicinesReady] = useState(false)
+  const [statusReady, setStatusReady] = useState(false)
+  const [stockReady, setStockReady] = useState(false)
 
   async function loadMedicines(page = medPage, q = medQuery) {
     try {
@@ -1049,6 +1064,8 @@ function StaffPharmacy() {
       setMedPagination(res?.data?.pagination || null)
     } catch (err) {
       setError(err?.response?.data?.message || err.message || 'Failed to load inventory')
+    } finally {
+      setMedicinesReady(true)
     }
   }
 
@@ -1059,6 +1076,8 @@ function StaffPharmacy() {
       setOrderPagination(res?.data?.pagination || null)
     } catch (err) {
       setError(err?.response?.data?.message || err.message || 'Failed to load orders')
+    } finally {
+      setOrdersReady(true)
     }
   }
 
@@ -1070,6 +1089,8 @@ function StaffPharmacy() {
       setStatusBoard(res?.data ?? null)
     } catch (err) {
       setError(err?.response?.data?.message || err.message || 'Failed to load prescription status')
+    } finally {
+      setStatusReady(true)
     }
   }
 
@@ -1081,6 +1102,19 @@ function StaffPharmacy() {
       setPendingRequestCount(res?.data?.pending_count ?? (res?.data?.items || []).length)
     } catch (err) {
       setError(err?.response?.data?.message || err.message || 'Failed to load stock requests')
+    } finally {
+      setRequestsReady(true)
+    }
+  }
+
+  async function loadStockView() {
+    try {
+      const res = await fetchPharmacyStock()
+      setStock(res?.data ?? null)
+    } catch (err) {
+      setError(err?.response?.data?.message || err.message)
+    } finally {
+      setStockReady(true)
     }
   }
 
@@ -1101,9 +1135,7 @@ function StaffPharmacy() {
   useEffect(() => {
     if (tab === 'inventory') loadMedicines(medPage, medQuery)
     if (tab === 'stock') {
-      fetchPharmacyStock()
-        .then((res) => setStock(res?.data ?? null))
-        .catch((err) => setError(err?.response?.data?.message || err.message))
+      loadStockView()
     }
     if (tab === 'orders') loadOrders(orderPage)
     if (tab === 'status' && canFulfill) loadStatusBoard(statusFilter)
@@ -1298,12 +1330,13 @@ function StaffPharmacy() {
           <p className="text-sm" style={{ color: 'var(--cp-muted)' }}>
             Medical staff ask you to buy stock. Approve to add it to the store.
           </p>
-          {stockRequests.length === 0 && (
+          {!requestsReady && <GlassLoader variant="list" label="Loading stock requests…" />}
+          {requestsReady && stockRequests.length === 0 && (
             <div className="cp-card p-6 text-center text-sm" style={{ color: 'var(--cp-muted)' }}>
               No stock requests yet.
             </div>
           )}
-          {stockRequests.map((r) => (
+          {requestsReady && stockRequests.map((r) => (
             <article
               key={r.id}
               className="cp-card p-4"
@@ -1438,7 +1471,9 @@ function StaffPharmacy() {
             </button>
           </div>
 
-          {statusBoard?.counts && (
+          {!statusReady && <GlassLoader variant="list" label="Loading prescription status…" />}
+
+          {statusReady && statusBoard?.counts && (
             <div className="grid gap-3 sm:grid-cols-4">
               <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3 text-sm">
                 <p className="text-slate-500">Patients</p>
@@ -1461,7 +1496,7 @@ function StaffPharmacy() {
             </div>
           )}
 
-          {statusView === 'patient' && (
+          {statusReady && statusView === 'patient' && (
             <div className="space-y-3">
               {statusBoard && (statusBoard?.by_patient || []).length === 0 && (
                 <p className="text-sm text-slate-500">No issued prescriptions found.</p>
@@ -1538,7 +1573,7 @@ function StaffPharmacy() {
             </div>
           )}
 
-          {statusView === 'prescription' && (
+          {statusReady && statusView === 'prescription' && (
             <div className="space-y-3">
               {statusBoard && (statusBoard?.by_prescription || []).length === 0 && (
                 <p className="text-sm text-slate-500">No issued prescriptions found.</p>
@@ -1781,7 +1816,11 @@ function StaffPharmacy() {
 
           <div className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
             <h2 className="text-sm font-medium text-slate-300">Recent orders</h2>
-            {orders.map((o) => (
+            {!ordersReady && <GlassLoader variant="list" label="Loading orders…" />}
+            {ordersReady && orders.length === 0 && (
+              <p className="text-sm text-slate-500">No orders yet.</p>
+            )}
+            {ordersReady && orders.map((o) => (
               <div key={o.id} className="rounded-xl border border-slate-800 px-4 py-3 text-sm">
                 <div className="flex justify-between gap-2">
                   <p className="font-mono text-xs text-teal-300">{o.order_number}</p>
@@ -2024,14 +2063,21 @@ function StaffPharmacy() {
                 </tr>
               </thead>
               <tbody>
-                {medicines.length === 0 && (
+                {!medicinesReady && (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-4">
+                      <GlassLoader variant="list" label="Loading inventory…" />
+                    </td>
+                  </tr>
+                )}
+                {medicinesReady && medicines.length === 0 && (
                   <tr>
                     <td colSpan={5} className="px-4 py-6 text-slate-500">
                       No medicines in this list.
                     </td>
                   </tr>
                 )}
-                {medicines.map((m) => (
+                {medicinesReady && medicines.map((m) => (
                   <tr key={m.id} className="border-t border-slate-800/80">
                     <td className="px-4 py-3">
                       <p className="font-medium text-slate-100">{m.name}</p>
@@ -2114,7 +2160,11 @@ function StaffPharmacy() {
         </div>
       )}
 
-      {tab === 'stock' && canManageInv && stock && (
+      {tab === 'stock' && canManageInv && !stockReady && (
+        <GlassLoader variant="list" label="Loading stock…" />
+      )}
+
+      {tab === 'stock' && canManageInv && stockReady && stock && (
         <div className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-3">
             <div className="cp-card p-4">

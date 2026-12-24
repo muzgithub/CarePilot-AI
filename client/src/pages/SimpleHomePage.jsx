@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import AppPageShell, { ErpKpiCard } from '../components/AppPageShell'
+import GlassLoader from '../components/GlassLoader'
 import { RunDemoButton } from '../components/DemoTourOverlay'
 import CareProgressBar from '../components/CareProgressBar'
 import { useAuth } from '../context/AuthContext'
@@ -46,7 +47,7 @@ function AdminTodayBoard() {
   }, [])
 
   if (error) return <p className="mb-6 text-sm text-red-400">{error}</p>
-  if (!board) return <p className="mb-6 text-sm" style={{ color: 'var(--cp-muted)' }}>Loading today board...</p>
+  if (!board) return <GlassLoader variant="list" label="Loading today board…" />
 
   const c = board.cards || {}
 
@@ -146,7 +147,7 @@ function StaffTodayBoard() {
   }, [])
 
   if (error) return <p className="mb-6 text-sm text-red-400">{error}</p>
-  if (!board) return <p className="mb-6 text-sm" style={{ color: 'var(--cp-muted)' }}>Loading today board…</p>
+  if (!board) return <GlassLoader variant="list" label="Loading today board…" />
 
   const c = board.cards || {}
   const isMedical = board.role === 'medical'
