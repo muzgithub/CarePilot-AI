@@ -40,6 +40,7 @@ export async function adminTodayBoard(actor) {
     issuedPendingDispense,
     newContactEnquiries,
     newGuestBookings,
+    issuedIds,
   ] = await Promise.all([
     Payment.countDocuments({ status: 'pending' }),
     Payment.aggregate([
@@ -52,7 +53,7 @@ export async function adminTodayBoard(actor) {
       .sort({ stock_qty: 1 })
       .limit(8)
       .select('name strength form stock_qty reorder_level'),
-    Notification.countDocuments({ user_id: actor._id, read_at: null }),
+    Notification.countDocuments({ user_id: actor._id, is_read: false }),
     Appointment.countDocuments({
       status: 'scheduled',
       scheduled_at: { $gte: todayStart, $lt: todayEnd },
@@ -68,14 +69,15 @@ export async function adminTodayBoard(actor) {
     Prescription.countDocuments({ status: 'issued' }),
     ContactEnquiry.countDocuments({ status: 'new' }),
     GuestBookingRequest.countDocuments({ status: 'new' }),
+    Prescription.find({ status: 'issued' }).select('_id').limit(50).lean(),
   ])
 
-  // Issued but not fully fulfilled — approximate queue
-  const issuedIds = await Prescription.find({ status: 'issued' }).select('_id').limit(50)
-  const fulfilledForIssued = await PharmacyOrder.countDocuments({
-    prescription_id: { $in: issuedIds.map((p) => p._id) },
-    status: { $in: ['fulfilled', 'completed', 'dispensed'] },
-  })
+  const fulfilledForIssued = issuedIds.length
+    ? await PharmacyOrder.countDocuments({
+        prescription_id: { $in: issuedIds.map((p) => p._id) },
+        status: { $in: ['fulfilled', 'completed', 'dispensed'] },
+      })
+    : 0
 
   return {
     generated_at: new Date().toISOString(),

@@ -173,11 +173,13 @@ export async function listAppointments(actor, query = {}) {
     }
   }
 
-  const total = await Appointment.countDocuments(filter)
-  const rows = await Appointment.find(filter)
-    .sort({ scheduled_at: -1, _id: -1 })
-    .skip((page - 1) * perPage)
-    .limit(perPage)
+  const [total, rows] = await Promise.all([
+    Appointment.countDocuments(filter),
+    Appointment.find(filter)
+      .sort({ scheduled_at: -1, _id: -1 })
+      .skip((page - 1) * perPage)
+      .limit(perPage),
+  ])
 
   const patientIds = [...new Set(rows.map((r) => r.patient_id.toString()))]
   const doctorIds = [...new Set(rows.map((r) => r.doctor_id.toString()))]

@@ -34,7 +34,9 @@ export default function NotificationBell() {
 
   useEffect(() => {
     refresh()
-    const id = window.setInterval(refresh, 15000)
+    const id = window.setInterval(() => {
+      if (document.visibilityState === 'visible') refresh()
+    }, 60000)
     return () => window.clearInterval(id)
   }, [refresh])
 

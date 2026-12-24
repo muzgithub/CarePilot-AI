@@ -160,11 +160,13 @@ export async function listPatients(actor, { search = '', page = 1, perPage = 10 
     ]
   }
 
-  const total = await Patient.countDocuments(filter)
-  const rows = await Patient.find(filter)
-    .sort({ updated_at: -1, _id: -1 })
-    .skip((page - 1) * perPage)
-    .limit(perPage)
+  const [total, rows] = await Promise.all([
+    Patient.countDocuments(filter),
+    Patient.find(filter)
+      .sort({ updated_at: -1, _id: -1 })
+      .skip((page - 1) * perPage)
+      .limit(perPage),
+  ])
 
   return {
     items: rows.map((r) => r.toPublicJSON()),

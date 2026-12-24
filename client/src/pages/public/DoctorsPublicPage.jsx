@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { fetchPublicDoctors } from '../../api/client'
+import GlassLoader from '../../components/GlassLoader'
 import { useHospitalSiteContent } from '../../hooks/useHospitalSiteContent'
 
 const DEPT_ICONS = {
@@ -40,7 +41,7 @@ export default function DoctorsPublicPage() {
 
       <section className="cp-public-section">
         <div className="cp-public-container">
-          {loading ? <p className="cp-public-card-text">Loading doctors...</p> : null}
+          {loading ? <GlassLoader variant="list" label="Loading doctors…" /> : null}
           {error ? <p className="cp-alert cp-alert-error">{error}</p> : null}
 
           <div className="cp-public-grid-3">

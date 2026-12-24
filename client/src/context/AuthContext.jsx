@@ -11,15 +11,36 @@ import {
 } from '../api/client'
 
 const AuthContext = createContext(null)
+const USER_KEY = 'carepilot_user'
+
+function readCachedUser() {
+  try {
+    const raw = localStorage.getItem(USER_KEY)
+    return raw ? JSON.parse(raw) : null
+  } catch {
+    return null
+  }
+}
+
+function writeCachedUser(user) {
+  try {
+    if (user) localStorage.setItem(USER_KEY, JSON.stringify(user))
+    else localStorage.removeItem(USER_KEY)
+  } catch {
+    /* ignore quota / private mode */
+  }
+}
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null)
-  const [loading, setLoading] = useState(true)
+  const bootUser = getStoredToken() ? readCachedUser() : null
+  const [user, setUser] = useState(bootUser)
+  const [loading, setLoading] = useState(!bootUser)
 
   const refreshUser = useCallback(async () => {
     const token = getStoredToken()
     if (!token) {
       setUser(null)
+      writeCachedUser(null)
       setLoading(false)
       return null
     }
@@ -28,10 +49,12 @@ export function AuthProvider({ children }) {
       const res = await meRequest()
       const nextUser = res?.data?.user ?? null
       setUser(nextUser)
+      writeCachedUser(nextUser)
       return nextUser
     } catch {
       setStoredToken(null)
       setUser(null)
+      writeCachedUser(null)
       return null
     } finally {
       setLoading(false)
@@ -51,6 +74,7 @@ export function AuthProvider({ children }) {
     }
     setStoredToken(token)
     setUser(nextUser)
+    writeCachedUser(nextUser)
     return nextUser
   }, [])
 
@@ -63,6 +87,7 @@ export function AuthProvider({ children }) {
     }
     setStoredToken(token)
     setUser(nextUser)
+    writeCachedUser(nextUser)
     setLoading(false)
     return nextUser
   }, [])
@@ -85,6 +110,7 @@ export function AuthProvider({ children }) {
     if (token && nextUser) {
       setStoredToken(token)
       setUser(nextUser)
+      writeCachedUser(nextUser)
       return { user: nextUser, patient: res?.data?.patient }
     }
     throw new Error(res?.message || 'Registration failed')
@@ -100,6 +126,7 @@ export function AuthProvider({ children }) {
     } finally {
       setStoredToken(null)
       setUser(null)
+      writeCachedUser(null)
     }
   }, [])
 

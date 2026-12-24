@@ -47,13 +47,7 @@ function mapOrder(row, extras = {}) {
   }
 }
 
-async function mapStockRequest(row) {
-  const [requester, reviewer] = await Promise.all([
-    User.findById(row.requested_by_user_id).select('full_name email'),
-    row.reviewed_by_user_id
-      ? User.findById(row.reviewed_by_user_id).select('full_name')
-      : null,
-  ])
+function mapStockRequest(row, requester = null, reviewer = null) {
   return {
     id: row._id.toString(),
     request_number: row.request_number,
@@ -76,6 +70,33 @@ async function mapStockRequest(row) {
     created_at: row.created_at,
     updated_at: row.updated_at,
   }
+}
+
+async function mapStockRequests(rows) {
+  const userIds = [
+    ...new Set(
+      rows
+        .flatMap((row) => [row.requested_by_user_id, row.reviewed_by_user_id])
+        .filter(Boolean)
+        .map((id) => id.toString()),
+    ),
+  ]
+  const users = userIds.length
+    ? await User.find({ _id: { $in: userIds } }).select('full_name email').lean()
+    : []
+  const userMap = new Map(users.map((user) => [user._id.toString(), user]))
+  return rows.map((row) =>
+    mapStockRequest(
+      row,
+      userMap.get(row.requested_by_user_id.toString()) || null,
+      row.reviewed_by_user_id ? userMap.get(row.reviewed_by_user_id.toString()) || null : null,
+    ),
+  )
+}
+
+async function mapStockRequestDoc(row) {
+  const [mapped] = await mapStockRequests([row])
+  return mapped
 }
 
 async function resolveMedicine(item) {
@@ -113,11 +134,13 @@ export async function listMedicines(actor, query = {}) {
     filter.$expr = { $lte: ['$stock_qty', '$reorder_level'] }
   }
 
-  const total = await PharmacyMedicine.countDocuments(filter)
-  const rows = await PharmacyMedicine.find(filter)
-    .sort({ name: 1 })
-    .skip((page - 1) * perPage)
-    .limit(perPage)
+  const [total, rows] = await Promise.all([
+    PharmacyMedicine.countDocuments(filter),
+    PharmacyMedicine.find(filter)
+      .sort({ name: 1 })
+      .skip((page - 1) * perPage)
+      .limit(perPage),
+  ])
 
   return {
     items: rows.map(mapMedicine),
@@ -223,15 +246,32 @@ export async function listOrderableForPatient(actor, prescriptionId = null) {
   const filter = { patient_id: { $in: ids }, status: 'issued' }
   if (prescriptionId && mongoose.isValidObjectId(prescriptionId)) filter._id = prescriptionId
 
-  const rows = await Prescription.find(filter).sort({ issued_at: -1, created_at: -1 })
+  const rows = await Prescription.find(filter).sort({ issued_at: -1, created_at: -1 }).lean()
+  const doctorIds = [...new Set(rows.map((rx) => rx.doctor_id?.toString()).filter(Boolean))]
+  const [doctors, catalog] = await Promise.all([
+    doctorIds.length ? Doctor.find({ _id: { $in: doctorIds } }).select('full_name').lean() : [],
+    PharmacyMedicine.find({ is_active: true }).lean(),
+  ])
+  const doctorMap = new Map(doctors.map((doctor) => [doctor._id.toString(), doctor]))
+  const medicineById = new Map(catalog.map((med) => [med._id.toString(), med]))
+  const medicineByName = new Map(catalog.map((med) => [String(med.name || '').toLowerCase(), med]))
+
+  function resolveCatalogMedicine(item) {
+    if (item.medicine_id && medicineById.has(item.medicine_id.toString())) {
+      return medicineById.get(item.medicine_id.toString())
+    }
+    const name = String(item.medicine_name || '').trim().toLowerCase()
+    return name ? medicineByName.get(name) || null : null
+  }
+
   const prescriptions = []
 
   for (const rx of rows) {
-    const doctor = await Doctor.findById(rx.doctor_id)
+    const doctor = doctorMap.get(rx.doctor_id?.toString()) || null
     const orderable = []
     const unavailable = []
     for (const item of rx.items || []) {
-      const med = await resolveMedicine(item)
+      const med = resolveCatalogMedicine(item)
       const line = {
         medicine_name: item.medicine_name,
         dosage: item.dosage,
@@ -393,14 +433,28 @@ export async function listOrders(actor, query = {}) {
     filter.prescription_id = query.prescription_id
   }
 
-  const total = await PharmacyOrder.countDocuments(filter)
-  const rows = await PharmacyOrder.find(filter)
-    .sort({ created_at: -1 })
-    .skip((page - 1) * perPage)
-    .limit(perPage)
+  const [total, rows] = await Promise.all([
+    PharmacyOrder.countDocuments(filter),
+    PharmacyOrder.find(filter)
+      .sort({ created_at: -1 })
+      .skip((page - 1) * perPage)
+      .limit(perPage)
+      .lean(),
+  ])
+  const patientIds = [...new Set(rows.map((row) => row.patient_id.toString()))]
+  const patients = patientIds.length
+    ? await Patient.find({ _id: { $in: patientIds } }).select('full_name patient_code').lean()
+    : []
+  const patientMap = new Map(patients.map((patient) => [patient._id.toString(), patient]))
 
   return {
-    items: rows.map((r) => mapOrder(r)),
+    items: rows.map((row) => {
+      const patient = patientMap.get(row.patient_id.toString())
+      return mapOrder(row, {
+        patient_name: patient?.full_name || null,
+        patient_code: patient?.patient_code || null,
+      })
+    }),
     pagination: {
       page,
       per_page: perPage,
@@ -580,18 +634,49 @@ export async function dispenseStatusBoard(actor, filters = {}) {
     filter.patient_id = filters.patient_id
   }
 
-  const rows = await Prescription.find(filter).sort({ created_at: -1 }).limit(200)
+  const rows = await Prescription.find(filter).sort({ created_at: -1 }).limit(200).lean()
   const prescriptions = []
+  const rxIds = rows.map((rx) => rx._id)
+  const patientIds = [...new Set(rows.map((rx) => rx.patient_id?.toString()).filter(Boolean))]
+  const doctorIds = [...new Set(rows.map((rx) => rx.doctor_id?.toString()).filter(Boolean))]
+
+  const [patients, doctors, orders, medicines] = await Promise.all([
+    patientIds.length ? Patient.find({ _id: { $in: patientIds } }).lean() : [],
+    doctorIds.length ? Doctor.find({ _id: { $in: doctorIds } }).lean() : [],
+    rxIds.length
+      ? PharmacyOrder.find({ prescription_id: { $in: rxIds } }).sort({ created_at: -1 }).lean()
+      : [],
+    PharmacyMedicine.find({ is_active: true }).lean(),
+  ])
+
+  const patientMap = new Map(patients.map((p) => [p._id.toString(), p]))
+  const doctorMap = new Map(doctors.map((d) => [d._id.toString(), d]))
+  const ordersByRx = new Map()
+  for (const order of orders) {
+    const key = order.prescription_id?.toString()
+    if (!key) continue
+    if (!ordersByRx.has(key)) ordersByRx.set(key, [])
+    ordersByRx.get(key).push(order)
+  }
+  const medicineById = new Map(medicines.map((m) => [m._id.toString(), m]))
+  const medicineByName = new Map(
+    medicines.map((m) => [String(m.name || '').trim().toLowerCase(), m]),
+  )
+
+  function resolveMedicineCached(item) {
+    if (item.medicine_id) {
+      const byId = medicineById.get(item.medicine_id.toString())
+      if (byId) return byId
+    }
+    const name = String(item.medicine_name || '').trim().toLowerCase()
+    return name ? medicineByName.get(name) || null : null
+  }
 
   for (const rx of rows) {
-    const [patient, doctor] = await Promise.all([
-      Patient.findById(rx.patient_id),
-      Doctor.findById(rx.doctor_id),
-    ])
-    const fulfilledOrders = await PharmacyOrder.find({
-      prescription_id: rx._id,
-      status: 'fulfilled',
-    })
+    const patient = patientMap.get(rx.patient_id?.toString()) || null
+    const doctor = doctorMap.get(rx.doctor_id?.toString()) || null
+    const allOrders = ordersByRx.get(rx._id.toString()) || []
+    const fulfilledOrders = allOrders.filter((o) => o.status === 'fulfilled')
     const givenByMed = {}
     for (const o of fulfilledOrders) {
       for (const it of o.items || []) {
@@ -600,11 +685,10 @@ export async function dispenseStatusBoard(actor, filters = {}) {
       }
     }
 
-    const lines = []
-    for (const item of rx.items || []) {
-      const med = await resolveMedicine(item)
+    const lines = (rx.items || []).map((item) => {
+      const med = resolveMedicineCached(item)
       const mid = med?._id?.toString() || null
-      lines.push({
+      return {
         medicine_id: mid,
         medicine_name: item.medicine_name,
         prescribed_qty: Number(item.quantity || 1),
@@ -612,10 +696,9 @@ export async function dispenseStatusBoard(actor, filters = {}) {
         dosage: item.dosage,
         frequency: item.frequency,
         duration: item.duration,
-      })
-    }
+      }
+    })
     const summary = summarizeDispenseStatus(lines)
-    const allOrders = await PharmacyOrder.find({ prescription_id: rx._id }).sort({ created_at: -1 })
     const lastGiven = fulfilledOrders
       .map((o) => o.fulfilled_at)
       .filter(Boolean)
@@ -699,15 +782,17 @@ export async function listStockRequests(actor, query = {}) {
   if (actor.role === 'medical') filter.requested_by_user_id = actor._id
   if (query.status) filter.status = query.status
 
-  const total = await StockRequest.countDocuments(filter)
-  const pending_count = await StockRequest.countDocuments({ status: 'pending' })
-  const rows = await StockRequest.find(filter)
-    .sort({ status: 1, created_at: -1 })
-    .skip((page - 1) * perPage)
-    .limit(perPage)
+  const [total, pending_count, rows] = await Promise.all([
+    StockRequest.countDocuments(filter),
+    StockRequest.countDocuments({ status: 'pending' }),
+    StockRequest.find(filter)
+      .sort({ status: 1, created_at: -1 })
+      .skip((page - 1) * perPage)
+      .limit(perPage),
+  ])
 
   return {
-    items: await Promise.all(rows.map(mapStockRequest)),
+    items: await mapStockRequests(rows),
     pagination: {
       page,
       per_page: perPage,
@@ -772,7 +857,7 @@ export async function createStockRequest(input, actor) {
     requested_by_user_id: actor._id,
     status: 'pending',
   })
-  const mapped = await mapStockRequest(row)
+  const mapped = await mapStockRequestDoc(row)
   try {
     const { notifyAdmins } = await import('./notificationService.js')
     const title =
@@ -852,7 +937,7 @@ export async function approveStockRequest(id, input, actor) {
     // never break approve
   }
   return {
-    request: await mapStockRequest(row),
+    request: await mapStockRequestDoc(row),
     medicine: mapMedicine(medicine),
     disclaimer: DISCLAIMER,
   }
@@ -881,7 +966,7 @@ export async function rejectStockRequest(id, input, actor) {
   } catch {
     // never break reject
   }
-  return mapStockRequest(row)
+  return mapStockRequestDoc(row)
 }
 
 export async function cancelStockRequest(id, actor) {
@@ -895,5 +980,5 @@ export async function cancelStockRequest(id, actor) {
   if (row.status !== 'pending') throw httpError('Only pending requests can be cancelled', 400)
   row.status = 'cancelled'
   await row.save()
-  return mapStockRequest(row)
+  return mapStockRequestDoc(row)
 }

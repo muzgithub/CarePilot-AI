@@ -29,23 +29,13 @@ function httpError(message, status, errors = null) {
   return err
 }
 
-async function mapPayment(row) {
-  const [patient, appointment, order, receiver] = await Promise.all([
-    row.patient_id ? Patient.findById(row.patient_id) : null,
-    row.appointment_id ? Appointment.findById(row.appointment_id) : null,
-    row.pharmacy_order_id ? PharmacyOrder.findById(row.pharmacy_order_id) : null,
-    row.received_by_user_id ? User.findById(row.received_by_user_id).select('full_name role') : null,
-  ])
-  let prescription = null
-  if (order?.prescription_id) {
-    prescription = await Prescription.findById(order.prescription_id)
-  }
-
-  let doctorName = null
-  if (appointment?.doctor_id) {
-    const doc = await Doctor.findById(appointment.doctor_id)
-    doctorName = doc?.full_name || null
-  }
+function mapPayment(row, extras = {}) {
+  const patient = extras.patient || null
+  const appointment = extras.appointment || null
+  const order = extras.order || null
+  const prescription = extras.prescription || null
+  const receiver = extras.receiver || null
+  const doctorName = extras.doctorName || null
 
   const billType = row.appointment_id
     ? 'doctor_fee'
@@ -92,6 +82,62 @@ async function mapPayment(row) {
     gateway_payment_id: row.gateway_payment_id || null,
     manual_note: row.manual_note || null,
   }
+}
+
+async function mapPayments(rows) {
+  const patientIds = [...new Set(rows.map((row) => row.patient_id?.toString()).filter(Boolean))]
+  const appointmentIds = [...new Set(rows.map((row) => row.appointment_id?.toString()).filter(Boolean))]
+  const orderIds = [...new Set(rows.map((row) => row.pharmacy_order_id?.toString()).filter(Boolean))]
+  const receiverIds = [...new Set(rows.map((row) => row.received_by_user_id?.toString()).filter(Boolean))]
+
+  const [patients, appointments, orders, receivers] = await Promise.all([
+    patientIds.length ? Patient.find({ _id: { $in: patientIds } }).lean() : [],
+    appointmentIds.length ? Appointment.find({ _id: { $in: appointmentIds } }).lean() : [],
+    orderIds.length ? PharmacyOrder.find({ _id: { $in: orderIds } }).lean() : [],
+    receiverIds.length ? User.find({ _id: { $in: receiverIds } }).select('full_name role').lean() : [],
+  ])
+
+  const prescriptionIds = [
+    ...new Set(orders.map((order) => order.prescription_id?.toString()).filter(Boolean)),
+  ]
+  const doctorIds = [
+    ...new Set(appointments.map((appt) => appt.doctor_id?.toString()).filter(Boolean)),
+  ]
+  const [prescriptions, doctors] = await Promise.all([
+    prescriptionIds.length ? Prescription.find({ _id: { $in: prescriptionIds } }).lean() : [],
+    doctorIds.length ? Doctor.find({ _id: { $in: doctorIds } }).select('full_name').lean() : [],
+  ])
+
+  const patientMap = new Map(patients.map((p) => [p._id.toString(), p]))
+  const appointmentMap = new Map(appointments.map((a) => [a._id.toString(), a]))
+  const orderMap = new Map(orders.map((o) => [o._id.toString(), o]))
+  const receiverMap = new Map(receivers.map((u) => [u._id.toString(), u]))
+  const prescriptionMap = new Map(prescriptions.map((rx) => [rx._id.toString(), rx]))
+  const doctorMap = new Map(doctors.map((d) => [d._id.toString(), d]))
+
+  return rows.map((row) => {
+    const appointment = row.appointment_id ? appointmentMap.get(row.appointment_id.toString()) || null : null
+    const order = row.pharmacy_order_id ? orderMap.get(row.pharmacy_order_id.toString()) || null : null
+    return mapPayment(row, {
+      patient: row.patient_id ? patientMap.get(row.patient_id.toString()) || null : null,
+      appointment,
+      order,
+      prescription: order?.prescription_id
+        ? prescriptionMap.get(order.prescription_id.toString()) || null
+        : null,
+      receiver: row.received_by_user_id
+        ? receiverMap.get(row.received_by_user_id.toString()) || null
+        : null,
+      doctorName: appointment?.doctor_id
+        ? doctorMap.get(appointment.doctor_id.toString())?.full_name || null
+        : null,
+    })
+  })
+}
+
+async function mapPaymentDoc(row) {
+  const [mapped] = await mapPayments([row])
+  return mapped
 }
 
 function canAccess(actor, payment) {
@@ -226,14 +272,16 @@ export async function listPayments(actor, query = {}) {
     filter.pharmacy_order_id = { $in: ids }
   }
 
-  const total = await Payment.countDocuments(filter)
-  const rows = await Payment.find(filter)
-    .sort({ created_at: -1 })
-    .skip((page - 1) * perPage)
-    .limit(perPage)
+  const [total, rows] = await Promise.all([
+    Payment.countDocuments(filter),
+    Payment.find(filter)
+      .sort({ created_at: -1 })
+      .skip((page - 1) * perPage)
+      .limit(perPage),
+  ])
 
   // Prefer pending first like PHP
-  const items = await Promise.all(rows.map(mapPayment))
+  const items = await mapPayments(rows)
   items.sort((a, b) => {
     const rank = { pending: 0, failed: 1, paid: 2 }
     return (rank[a.status] ?? 9) - (rank[b.status] ?? 9)
@@ -284,22 +332,69 @@ export async function listPayable(actor) {
   }
 
   // Doctor fee only after visit is completed (not at booking).
-  const appointments = await Appointment.find({
-    ...patientFilter,
-    status: 'completed',
-    fee: { $gt: 0 },
-  })
-    .sort({ completed_at: -1, scheduled_at: -1 })
-    .limit(30)
+  const [appointments, orders] = await Promise.all([
+    Appointment.find({
+      ...patientFilter,
+      status: 'completed',
+      fee: { $gt: 0 },
+    })
+      .sort({ completed_at: -1, scheduled_at: -1 })
+      .limit(30)
+      .lean(),
+    PharmacyOrder.find({
+      ...patientFilter,
+      status: { $in: ['pending', 'fulfilled'] },
+      total_amount: { $gt: 0 },
+    })
+      .sort({ created_at: -1 })
+      .limit(30)
+      .lean(),
+  ])
+
+  const appointmentIds = appointments.map((row) => row._id)
+  const orderIds = orders.map((row) => row._id)
+  const patientIds = [
+    ...new Set([
+      ...appointments.map((row) => row.patient_id.toString()),
+      ...orders.map((row) => row.patient_id.toString()),
+    ]),
+  ]
+  const doctorIds = [...new Set(appointments.map((row) => row.doctor_id.toString()))]
+  const prescriptionIds = [
+    ...new Set(orders.map((row) => row.prescription_id).filter(Boolean).map((id) => id.toString())),
+  ]
+
+  const [paidAppointments, paidOrders, patients, doctors, prescriptions] = await Promise.all([
+    appointmentIds.length
+      ? Payment.find({ status: 'paid', appointment_id: { $in: appointmentIds } })
+          .select('appointment_id')
+          .lean()
+      : [],
+    orderIds.length
+      ? Payment.find({ status: 'paid', pharmacy_order_id: { $in: orderIds } })
+          .select('pharmacy_order_id')
+          .lean()
+      : [],
+    patientIds.length
+      ? Patient.find({ _id: { $in: patientIds } }).select('full_name patient_code').lean()
+      : [],
+    doctorIds.length ? Doctor.find({ _id: { $in: doctorIds } }).select('full_name').lean() : [],
+    prescriptionIds.length
+      ? Prescription.find({ _id: { $in: prescriptionIds } }).select('prescription_number').lean()
+      : [],
+  ])
+
+  const paidAppointmentIds = new Set(paidAppointments.map((row) => row.appointment_id.toString()))
+  const paidOrderIds = new Set(paidOrders.map((row) => row.pharmacy_order_id.toString()))
+  const patientMap = new Map(patients.map((row) => [row._id.toString(), row]))
+  const doctorMap = new Map(doctors.map((row) => [row._id.toString(), row]))
+  const prescriptionMap = new Map(prescriptions.map((row) => [row._id.toString(), row]))
 
   const apptItems = []
   for (const a of appointments) {
-    if (await isPaid('appointment_id', a._id)) continue
-    const [patient, doctor] = await Promise.all([
-      Patient.findById(a.patient_id),
-      Doctor.findById(a.doctor_id),
-    ])
-    const doctorName = doctor?.full_name || 'doctor'
+    if (paidAppointmentIds.has(a._id.toString())) continue
+    const patient = patientMap.get(a.patient_id.toString())
+    const doctorName = doctorMap.get(a.doctor_id.toString())?.full_name || 'doctor'
     apptItems.push({
       type: 'appointment',
       bill_type: 'doctor_fee',
@@ -316,24 +411,12 @@ export async function listPayable(actor) {
     })
   }
 
-  // Medicine fee after pharmacy order exists (created on dispense / give medicines).
-  const orders = await PharmacyOrder.find({
-    ...patientFilter,
-    status: { $in: ['pending', 'fulfilled'] },
-    total_amount: { $gt: 0 },
-  })
-    .sort({ created_at: -1 })
-    .limit(30)
-
   const orderItems = []
   for (const o of orders) {
-    if (await isPaid('pharmacy_order_id', o._id)) continue
-    const patient = await Patient.findById(o.patient_id)
-    let rxLabel = o.order_number
-    if (o.prescription_id) {
-      const rx = await Prescription.findById(o.prescription_id)
-      if (rx?.prescription_number) rxLabel = rx.prescription_number
-    }
+    if (paidOrderIds.has(o._id.toString())) continue
+    const patient = patientMap.get(o.patient_id.toString())
+    const rx = o.prescription_id ? prescriptionMap.get(o.prescription_id.toString()) : null
+    const rxLabel = rx?.prescription_number || o.order_number
     const itemCount = Array.isArray(o.items) ? o.items.length : 0
     orderItems.push({
       type: 'pharmacy_order',
@@ -364,7 +447,7 @@ export async function findPayment(id, actor) {
   if (!mongoose.isValidObjectId(id)) return null
   const row = await Payment.findById(id)
   if (!row) return null
-  const payment = await mapPayment(row)
+  const payment = await mapPaymentDoc(row)
   if (actor.role === 'doctor') {
     await assertPaymentActor(actor, row.patient_id)
   } else if (!canAccess(actor, payment)) {
@@ -377,7 +460,7 @@ export async function findPayment(id, actor) {
       batch_group_id: payment.batch_group_id,
       status: 'paid',
     }).sort({ created_at: 1 })
-    payment.batch_payments = await Promise.all(siblings.map((r) => mapPayment(r)))
+    payment.batch_payments = await mapPayments(siblings)
     payment.batch_total = payment.batch_payments.reduce((s, p) => s + Number(p.amount || 0), 0)
     payment.is_combined = payment.batch_payments.length > 1
   } else {
@@ -877,7 +960,7 @@ export async function ensurePendingForAppointment(appointmentId, actor) {
     notes: `Doctor fee · consultation with ${doctorName} · ${appointment.appointment_number}`,
   })
 
-  const payment = await mapPayment(row)
+  const payment = await mapPaymentDoc(row)
   try {
     await notifyPending(payment, `Doctor fee (${appointment.appointment_number})`)
   } catch {
@@ -921,7 +1004,7 @@ export async function ensurePendingForOrder(orderId, actor) {
     notes: `Medicine fee · ${rxPart}${lines ? ` · ${lines} line(s)` : ''}${qtyTotal ? ` · qty ${qtyTotal}` : ''} · ${order.order_number}`,
   })
 
-  const payment = await mapPayment(row)
+  const payment = await mapPaymentDoc(row)
   try {
     await notifyPending(payment, `Medicine fee (${rxPart})`)
   } catch {

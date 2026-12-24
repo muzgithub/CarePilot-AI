@@ -36,7 +36,7 @@ export default function FloatingAssistantChat() {
   const bottomRef = useRef(null)
 
   useEffect(() => {
-    if (!isAuthenticated || !user?.role) return
+    if (!open || !isAuthenticated || !user?.role) return
     let active = true
     fetchAssistantHints(location.pathname)
       .then((res) => {
@@ -48,7 +48,7 @@ export default function FloatingAssistantChat() {
     return () => {
       active = false
     }
-  }, [isAuthenticated, user?.role, location.pathname])
+  }, [open, isAuthenticated, user?.role, location.pathname])
 
   useEffect(() => {
     if (open) {

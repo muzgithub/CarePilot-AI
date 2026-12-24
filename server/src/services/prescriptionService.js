@@ -29,11 +29,7 @@ function mapItem(item) {
   }
 }
 
-async function mapPrescription(row) {
-  const [patient, doctor] = await Promise.all([
-    Patient.findById(row.patient_id),
-    Doctor.findById(row.doctor_id),
-  ])
+function mapPrescription(row, patient = null, doctor = null) {
   return {
     id: row._id.toString(),
     prescription_number: row.prescription_number,
@@ -71,6 +67,32 @@ async function mapPrescription(row) {
     created_at: row.created_at,
     updated_at: row.updated_at,
   }
+}
+
+async function mapPrescriptionDoc(row) {
+  const [patient, doctor] = await Promise.all([
+    Patient.findById(row.patient_id),
+    Doctor.findById(row.doctor_id),
+  ])
+  return mapPrescription(row, patient, doctor)
+}
+
+async function mapPrescriptions(rows) {
+  const patientIds = [...new Set(rows.map((row) => row.patient_id?.toString()).filter(Boolean))]
+  const doctorIds = [...new Set(rows.map((row) => row.doctor_id?.toString()).filter(Boolean))]
+  const [patients, doctors] = await Promise.all([
+    patientIds.length ? Patient.find({ _id: { $in: patientIds } }).lean() : [],
+    doctorIds.length ? Doctor.find({ _id: { $in: doctorIds } }).lean() : [],
+  ])
+  const patientMap = new Map(patients.map((p) => [p._id.toString(), p]))
+  const doctorMap = new Map(doctors.map((d) => [d._id.toString(), d]))
+  return rows.map((row) =>
+    mapPrescription(
+      row,
+      patientMap.get(row.patient_id?.toString()) || null,
+      doctorMap.get(row.doctor_id?.toString()) || null,
+    ),
+  )
 }
 
 async function assertAccess(actor, row, patient, doctor) {
@@ -146,14 +168,16 @@ export async function listPrescriptions(actor, query = {}) {
 
   if (query.status) filter.status = query.status
 
-  const total = await Prescription.countDocuments(filter)
-  const rows = await Prescription.find(filter)
-    .sort({ created_at: -1 })
-    .skip((page - 1) * perPage)
-    .limit(perPage)
+  const [total, rows] = await Promise.all([
+    Prescription.countDocuments(filter),
+    Prescription.find(filter)
+      .sort({ created_at: -1 })
+      .skip((page - 1) * perPage)
+      .limit(perPage),
+  ])
 
   return {
-    items: await Promise.all(rows.map(mapPrescription)),
+    items: await mapPrescriptions(rows),
     pagination: {
       page,
       per_page: perPage,
@@ -171,7 +195,7 @@ export async function findPrescription(id, actor) {
   const patient = await Patient.findById(row.patient_id)
   const doctor = await Doctor.findById(row.doctor_id)
   if (!(await assertAccess(actor, row, patient, doctor))) throw httpError('Forbidden', 403)
-  return mapPrescription(row)
+  return mapPrescriptionDoc(row)
 }
 
 export async function createPrescription(input, actor) {
@@ -206,7 +230,7 @@ export async function createPrescription(input, actor) {
     notes: String(input.notes || '').trim() || null,
     items,
   })
-  return mapPrescription(row)
+  return mapPrescriptionDoc(row)
 }
 
 export async function uploadScannedPrescription(actor, fields, file) {
@@ -332,7 +356,7 @@ export async function uploadScannedPrescription(actor, fields, file) {
     /* best-effort */
   }
 
-  return mapPrescription(row)
+  return mapPrescriptionDoc(row)
 }
 
 export async function updatePrescription(id, input, actor) {
@@ -349,7 +373,7 @@ export async function updatePrescription(id, input, actor) {
   if (input.notes !== undefined) row.notes = String(input.notes || '').trim() || null
   if (input.items) row.items = await normalizeItems(input.items)
   await row.save()
-  return mapPrescription(row)
+  return mapPrescriptionDoc(row)
 }
 
 export async function issuePrescription(id, actor) {
@@ -370,7 +394,7 @@ export async function issuePrescription(id, actor) {
   } catch {
     /* best-effort medicine reminders */
   }
-  return mapPrescription(row)
+  return mapPrescriptionDoc(row)
 }
 
 export async function cancelPrescription(id, actor) {
@@ -385,7 +409,7 @@ export async function cancelPrescription(id, actor) {
     row.status = 'cancelled'
     await row.save()
   }
-  return mapPrescription(row)
+  return mapPrescriptionDoc(row)
 }
 
 async function rulesExplain(row) {
@@ -433,5 +457,5 @@ Prescription: ${JSON.stringify(mapped.items)}`,
   row.explanation_source = source
   row.explanation_generated_at = new Date()
   await row.save()
-  return mapPrescription(row)
+  return mapPrescriptionDoc(row)
 }

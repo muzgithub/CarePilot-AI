@@ -6,6 +6,7 @@ import mongoose from 'mongoose'
 import { DISCLAIMER } from '../config/constants.js'
 import { Appointment } from '../models/Appointment.js'
 import { Doctor } from '../models/Doctor.js'
+import { DoctorReferral } from '../models/DoctorReferral.js'
 import { MedicalReport } from '../models/MedicalReport.js'
 import { Patient } from '../models/Patient.js'
 import { canAccessPatient, doctorAccessiblePatientIds } from './patientService.js'
@@ -138,21 +139,59 @@ export async function listReports(actor, query = {}) {
     await applyPatientIdScope(actor, filter, query.patient_id)
   }
 
-  const allRows = await MedicalReport.find(filter).sort({ created_at: -1 }).limit(500)
-  const visible = []
-  for (const row of allRows) {
-    if (actor.role === 'doctor') {
-      if (!(await doctorMayViewReport(actor, row))) continue
-    }
-    const patient = await Patient.findById(row.patient_id)
-    const me = actor.role === 'doctor' ? await Doctor.findOne({ user_id: actor._id }) : null
-    const referred = me ? await doctorHasIncomingReferral(me._id, row.patient_id) : false
-    visible.push(
-      mapRow(row, patient, false, {
-        prior_visible_via_referral: Boolean(referred),
-      }),
+  const allRows = await MedicalReport.find(filter).sort({ created_at: -1 }).limit(500).lean()
+  const patientIds = [...new Set(allRows.map((row) => row.patient_id.toString()))]
+  const patients = patientIds.length
+    ? await Patient.find({ _id: { $in: patientIds } }).lean()
+    : []
+  const patientMap = new Map(patients.map((patient) => [patient._id.toString(), patient]))
+
+  let referredPatients = new Set()
+  let visibleRows = allRows
+  if (actor.role === 'doctor') {
+    const me = await Doctor.findOne({ user_id: actor._id }).select('_id').lean()
+    const accessible = new Set(
+      (await doctorAccessiblePatientIds(actor._id)).map((id) => id.toString()),
     )
+    const referrals = me
+      ? await DoctorReferral.find({
+          to_doctor_id: me._id,
+          patient_id: { $in: patientIds },
+          status: { $in: ['suggested', 'booked'] },
+        })
+          .select('patient_id')
+          .lean()
+      : []
+    referredPatients = new Set(referrals.map((row) => row.patient_id.toString()))
+    const firstVisits = me
+      ? await Appointment.aggregate([
+          { $match: { doctor_id: me._id, patient_id: { $in: allRows.map((row) => row.patient_id) } } },
+          { $sort: { scheduled_at: 1 } },
+          { $group: { _id: '$patient_id', scheduled_at: { $first: '$scheduled_at' } } },
+        ])
+      : []
+    const firstVisitMap = new Map(
+      firstVisits.map((row) => [row._id.toString(), row.scheduled_at]),
+    )
+
+    visibleRows = allRows.filter((row) => {
+      const patientId = row.patient_id.toString()
+      const patient = patientMap.get(patientId)
+      if (!patient || !me) return false
+      if (!accessible.has(patientId)) return false
+      if (referredPatients.has(patientId)) return true
+      if (row.uploaded_by_user_id && String(row.uploaded_by_user_id) === String(actor._id)) return true
+      const firstVisit = firstVisitMap.get(patientId)
+      if (!firstVisit) return false
+      return new Date(row.created_at) >= new Date(firstVisit)
+    })
   }
+
+  const visible = visibleRows.map((row) =>
+    mapRow(row, patientMap.get(row.patient_id.toString()) || null, false, {
+      prior_visible_via_referral: referredPatients.has(row.patient_id.toString()),
+    }),
+  )
 
   const total = visible.length
   const start = (page - 1) * perPage

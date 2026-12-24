@@ -19,8 +19,7 @@ function clip(text, max) {
   return s.length <= max ? s : s.slice(0, max)
 }
 
-async function mapRow(row) {
-  const user = await User.findById(row.user_id).select('email full_name')
+function mapRow(row, user = null) {
   return {
     id: row._id.toString(),
     user_id: row.user_id.toString(),
@@ -36,6 +35,20 @@ async function mapRow(row) {
     is_read: Boolean(row.is_read),
     created_at: row.created_at,
   }
+}
+
+async function mapRows(rows) {
+  const userIds = [...new Set(rows.map((row) => row.user_id?.toString()).filter(Boolean))]
+  const users = userIds.length
+    ? await User.find({ _id: { $in: userIds } }).select('email full_name').lean()
+    : []
+  const userMap = new Map(users.map((user) => [user._id.toString(), user]))
+  return rows.map((row) => mapRow(row, userMap.get(row.user_id?.toString()) || null))
+}
+
+async function mapRowDoc(row) {
+  const [mapped] = await mapRows([row])
+  return mapped
 }
 
 function buildPreview(channel, title, body, recipient, target, mailResult) {
@@ -144,7 +157,7 @@ export async function deliverToUser(input = {}) {
     is_read: false,
   })
 
-  const notification = await mapRow(row)
+  const notification = await mapRowDoc(row)
   const result = {
     notification,
     toast:
@@ -245,16 +258,17 @@ export async function listNotifications(actor, query = {}) {
     filter.is_read = false
   }
 
-  const total = await Notification.countDocuments(filter)
-  const rows = await Notification.find(filter)
-    .sort({ created_at: -1 })
-    .skip((page - 1) * perPage)
-    .limit(perPage)
-
-  const unread_count = await Notification.countDocuments({ user_id: actor._id, is_read: false })
+  const [total, rows, unread_count] = await Promise.all([
+    Notification.countDocuments(filter),
+    Notification.find(filter)
+      .sort({ created_at: -1 })
+      .skip((page - 1) * perPage)
+      .limit(perPage),
+    Notification.countDocuments({ user_id: actor._id, is_read: false }),
+  ])
 
   return {
-    items: await Promise.all(rows.map(mapRow)),
+    items: await mapRows(rows),
     pagination: {
       page,
       per_page: perPage,
@@ -279,7 +293,7 @@ export async function findNotification(id, actor) {
   if (String(row.user_id) !== String(actor._id) && !['admin', 'navigator'].includes(actor.role)) {
     throw httpError('Forbidden', 403)
   }
-  const mapped = await mapRow(row)
+  const mapped = await mapRowDoc(row)
   mapped.disclaimer = DISCLAIMER
   return mapped
 }

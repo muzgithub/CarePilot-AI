@@ -151,11 +151,13 @@ export async function listDoctors(actor, { search = '', page = 1, perPage = 10 }
     ]
   }
 
-  const total = await Doctor.countDocuments(filter)
-  const rows = await Doctor.find(filter)
-    .sort({ updated_at: -1, _id: -1 })
-    .skip((page - 1) * perPage)
-    .limit(perPage)
+  const [total, rows] = await Promise.all([
+    Doctor.countDocuments(filter),
+    Doctor.find(filter)
+      .sort({ updated_at: -1, _id: -1 })
+      .skip((page - 1) * perPage)
+      .limit(perPage),
+  ])
 
   return {
     items: rows.map((r) => r.toPublicJSON({ withHours: false })),

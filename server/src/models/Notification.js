@@ -28,4 +28,6 @@ const notificationSchema = new mongoose.Schema(
   { timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' } },
 )
 
+notificationSchema.index({ user_id: 1, is_read: 1, created_at: -1 })
+
 export const Notification = mongoose.model('Notification', notificationSchema)

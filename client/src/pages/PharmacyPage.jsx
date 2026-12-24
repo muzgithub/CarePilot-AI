@@ -1096,10 +1096,9 @@ function StaffPharmacy() {
 
   async function loadStockRequests() {
     try {
-      const res = await fetchStockRequests({ page: 1, perPage: 30, status: 'pending' })
       const allRes = await fetchStockRequests({ page: 1, perPage: 30 })
       setStockRequests(allRes?.data?.items || [])
-      setPendingRequestCount(res?.data?.pending_count ?? (res?.data?.items || []).length)
+      setPendingRequestCount(allRes?.data?.pending_count ?? 0)
     } catch (err) {
       setError(err?.response?.data?.message || err.message || 'Failed to load stock requests')
     } finally {
@@ -1119,27 +1118,21 @@ function StaffPharmacy() {
   }
 
   useEffect(() => {
-    loadMedicines(1, '')
-    loadOrders(1)
-    fetchPatients({ page: 1, perPage: 50 }).then((res) => setPatients(res?.data?.items || []))
-    if (canFulfill) {
+    if (tab === 'inventory') loadMedicines(medPage, medQuery)
+    if (tab === 'stock' && canManageInv) loadStockView()
+    if (tab === 'orders') {
+      loadOrders(orderPage)
+      loadMedicines(1, '')
+      fetchPatients({ page: 1, perPage: 50 }).then((res) => setPatients(res?.data?.items || []))
+    }
+    if (tab === 'status' && canFulfill) loadStatusBoard(statusFilter)
+    if (tab === 'requests' && canReviewStock) loadStockRequests()
+    if (tab === 'dispense' && canFulfill) {
+      loadMedicines(1, '')
       fetchPrescriptions({ page: 1, perPage: 50, status: 'issued' })
         .then((res) => setIssuedRx(res?.data?.items || []))
         .catch(() => setIssuedRx([]))
-      loadStatusBoard('')
     }
-    if (canReviewStock) loadStockRequests()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  useEffect(() => {
-    if (tab === 'inventory') loadMedicines(medPage, medQuery)
-    if (tab === 'stock') {
-      loadStockView()
-    }
-    if (tab === 'orders') loadOrders(orderPage)
-    if (tab === 'status' && canFulfill) loadStatusBoard(statusFilter)
-    if (tab === 'requests' && canReviewStock) loadStockRequests()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, medPage, orderPage])
 

@@ -1,12 +1,16 @@
 import mongoose from 'mongoose'
 import { Appointment } from '../models/Appointment.js'
 import { Assignment } from '../models/Assignment.js'
+import { ContactEnquiry } from '../models/ContactEnquiry.js'
 import { Doctor } from '../models/Doctor.js'
 import { FollowUp } from '../models/FollowUp.js'
+import { GuestBookingRequest } from '../models/GuestBookingRequest.js'
 import { HealthInterview } from '../models/HealthInterview.js'
 import { Patient } from '../models/Patient.js'
+import { Payment } from '../models/Payment.js'
+import { PharmacyMedicine } from '../models/PharmacyMedicine.js'
+import { PharmacyOrder } from '../models/PharmacyOrder.js'
 import { Prescription } from '../models/Prescription.js'
-import { adminTodayBoard } from './adminTodayService.js'
 import { careProgressForPatient } from './journeyService.js'
 
 function startOfDay(d = new Date()) {
@@ -376,60 +380,89 @@ async function nextStepForMedical() {
   return step('Pharmacy desk', 'Check inventory and pending orders', '/app/pharmacy', { icon: '⚗️' })
 }
 
-async function nextStepForAdmin(actor) {
-  const board = await adminTodayBoard(actor)
-  const c = board.cards || {}
+async function nextStepForAdmin() {
+  const todayStart = startOfDay()
+  const todayEnd = endOfDay()
+  const [
+    newGuestBookings,
+    newContactEnquiries,
+    pendingFees,
+    waitingCount,
+    issuedIds,
+    lowStockCount,
+    pendingAssignments,
+  ] = await Promise.all([
+    GuestBookingRequest.countDocuments({ status: 'new' }),
+    ContactEnquiry.countDocuments({ status: 'new' }),
+    Payment.countDocuments({ status: 'pending' }),
+    Appointment.countDocuments({
+      status: 'scheduled',
+      scheduled_at: { $gte: todayStart, $lt: todayEnd },
+    }),
+    Prescription.find({ status: 'issued' }).select('_id').limit(50).lean(),
+    PharmacyMedicine.countDocuments({
+      $expr: { $lte: ['$stock_qty', { $ifNull: ['$reorder_level', 10] }] },
+    }),
+    Assignment.countDocuments({ status: 'active' }),
+  ])
 
-  if (c.new_guest_bookings > 0) {
+  const fulfilledForIssued = issuedIds.length
+    ? await PharmacyOrder.countDocuments({
+        prescription_id: { $in: issuedIds.map((row) => row._id) },
+        status: { $in: ['fulfilled', 'completed', 'dispensed'] },
+      })
+    : 0
+  const readyToGive = Math.max(0, issuedIds.length - fulfilledForIssued)
+
+  if (newGuestBookings > 0) {
     return step(
       'Confirm guest bookings',
-      `${c.new_guest_bookings} new request(s) — assign doctor & slot`,
+      `${newGuestBookings} new request(s) — assign doctor & slot`,
       '/app/guest-bookings',
       { icon: '📝', priority: 10 },
     )
   }
-  if (c.new_contact_enquiries > 0) {
+  if (newContactEnquiries > 0) {
     return step(
       'Reply to contact enquiries',
-      `${c.new_contact_enquiries} new message(s)`,
+      `${newContactEnquiries} new message(s)`,
       '/app/contact-enquiries',
       { icon: '✉️', priority: 9 },
     )
   }
-  if (c.pending_fees > 0) {
+  if (pendingFees > 0) {
     return step(
       'Collect pending payments',
-      `${c.pending_fees} unpaid bill(s)`,
+      `${pendingFees} unpaid bill(s)`,
       '/app/payments',
       { icon: '💳', priority: 8 },
     )
   }
-  if ((board.waiting_queue || []).length > 0) {
+  if (waitingCount > 0) {
     return step(
       'Manage waiting queue',
-      `${board.waiting_queue.length} patient(s) waiting today`,
+      `${waitingCount} patient(s) waiting today`,
       '/app/appointments',
       { icon: '📅', priority: 7 },
     )
   }
-  if (c.ready_to_give > 0) {
+  if (readyToGive > 0) {
     return step(
       'Pharmacy: ready to give',
-      `${c.ready_to_give} Rx awaiting dispense`,
+      `${readyToGive} Rx awaiting dispense`,
       '/app/pharmacy',
       { icon: '💊', priority: 6 },
     )
   }
-  if (c.low_stock_count > 0) {
+  if (lowStockCount > 0) {
     return step(
       'Restock pharmacy',
-      `${c.low_stock_count} medicine(s) below reorder level`,
+      `${lowStockCount} medicine(s) below reorder level`,
       '/app/pharmacy',
       { icon: '📦', priority: 5 },
     )
   }
 
-  const pendingAssignments = await Assignment.countDocuments({ status: 'active' })
   if (pendingAssignments > 0) {
     return step(
       'Run Care Agent on intakes',
@@ -477,7 +510,7 @@ export async function nextStepForUser(actor, { patientId, pathname } = {}) {
   } else if (actor.role === 'medical') {
     next_step = await nextStepForMedical()
   } else if (['admin', 'navigator'].includes(actor.role)) {
-    next_step = await nextStepForAdmin(actor)
+    next_step = await nextStepForAdmin()
   } else {
     next_step = step('Home', 'Open your dashboard', '/app/home')
   }

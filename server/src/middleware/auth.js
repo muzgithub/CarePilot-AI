@@ -2,6 +2,18 @@ import { User } from '../models/User.js'
 import { env } from '../config/env.js'
 import { error } from '../utils/response.js'
 import { verifyToken } from '../utils/jwt.js'
+import { cacheGet, cacheSet } from '../utils/memoryCache.js'
+
+const AUTH_TTL_MS = 20000
+
+async function loadActiveUser(userId) {
+  const key = `auth:${userId}`
+  const cached = cacheGet(key)
+  if (cached) return cached
+  const user = await User.findById(userId)
+  if (user?.is_active) cacheSet(key, user, AUTH_TTL_MS)
+  return user
+}
 
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
@@ -41,7 +53,7 @@ export async function authenticate(req, res, next) {
       return error(res, 'Unauthorized', 401)
     }
 
-    const user = await User.findById(userId)
+    const user = await loadActiveUser(userId)
     if (!user || !user.is_active) {
       return error(res, 'Unauthorized', 401)
     }
@@ -89,7 +101,7 @@ export async function optionalAuth(req, _res, next) {
       return next()
     }
     const claims = verifyToken(token)
-    const user = await User.findById(claims.sub)
+    const user = await loadActiveUser(claims.sub)
     if (user?.is_active) {
       req.user = user
       req.token = token

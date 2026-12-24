@@ -1,4 +1,5 @@
 ﻿import express from 'express'
+import compression from 'compression'
 import cors from 'cors'
 import morgan from 'morgan'
 import cookieParser from 'cookie-parser'
@@ -63,6 +64,7 @@ async function main() {
 
   const app = express()
   app.set('trust proxy', 1)
+  app.use(compression())
 
   app.use(
     cors({

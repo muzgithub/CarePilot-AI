@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { Doctor } from '../models/Doctor.js'
 import { authenticate, requireRoles } from '../middleware/auth.js'
+import { cacheGet, cacheSet } from '../utils/memoryCache.js'
 import { createContactEnquiry, createGuestBooking, listContactEnquiries, listGuestBookings, updateContactEnquiry, updateGuestBooking } from '../services/publicSiteService.js'
 import { getPublicSiteContent, upsertSiteContent } from '../services/siteContentService.js'
 import { error, success } from '../utils/response.js'
@@ -10,6 +11,7 @@ const router = Router()
 router.get('/site-content', async (req, res, next) => {
   try {
     const lang = String(req.query.lang || 'en')
+    res.set('Cache-Control', 'public, max-age=30')
     return success(res, await getPublicSiteContent(lang))
   } catch (err) {
     return next(err)
@@ -18,10 +20,15 @@ router.get('/site-content', async (req, res, next) => {
 
 router.get('/doctors', async (_req, res, next) => {
   try {
+    res.set('Cache-Control', 'public, max-age=30')
+    const cached = cacheGet('public:doctors')
+    if (cached) return success(res, cached)
     const doctors = await Doctor.find({ is_active: true }).sort({ department: 1, full_name: 1 })
-    return success(res, {
+    const payload = {
       items: doctors.map((d) => d.toPublicJSON()),
-    })
+    }
+    cacheSet('public:doctors', payload, 30000)
+    return success(res, payload)
   } catch (err) {
     return next(err)
   }
