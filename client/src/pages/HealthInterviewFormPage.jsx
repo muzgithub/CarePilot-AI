@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { createHealthInterview, fetchPatients, ocrPrefillInterview } from '../api/client'
+import GlassLoader from '../components/GlassLoader'
 import { useAuth } from '../context/AuthContext'
 import { isSpeechRecognitionSupported, listenOnce } from '../lib/speech'
 
@@ -226,7 +227,7 @@ export default function HealthInterviewFormPage() {
           <>
             <h2 className="text-lg font-medium">Select patient</h2>
             {loadingPatients ? (
-              <p className="text-sm text-slate-400">Loading patients...</p>
+              <GlassLoader variant="inline" label="Loading patients…" />
             ) : (
               <label className="block text-sm">
                 <span className="text-slate-300">Patient</span>

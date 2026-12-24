@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { fetchNotificationUnreadCount, markAllNotificationsRead } from '../api/client'
+import GlassLoader from './GlassLoader'
 import { useToast } from '../context/ToastContext'
 
 export default function NotificationBell() {
@@ -130,11 +131,7 @@ export default function NotificationBell() {
               </Link>
             </div>
           </div>
-          {loading && (
-            <p className="px-2 py-3 text-sm" style={{ color: 'var(--cp-muted)' }}>
-              Loading...
-            </p>
-          )}
+          {loading && <GlassLoader variant="inline" label="Loading notifications…" />}
           {!loading && items.length === 0 && (
             <p className="px-2 py-3 text-sm" style={{ color: 'var(--cp-muted)' }}>
               You are all caught up.

@@ -6,6 +6,7 @@ import {
   updateDoctor,
   updateDoctorWorkingHours,
 } from '../api/client'
+import GlassLoader from '../components/GlassLoader'
 import { useAuth } from '../context/AuthContext'
 
 const emptyForm = {
@@ -156,7 +157,11 @@ export default function DoctorFormPage() {
   }
 
   if (loading) {
-    return <main className="mx-auto max-w-3xl px-6 py-10 text-slate-400">Loading...</main>
+    return (
+      <main className="mx-auto max-w-3xl px-6 py-10">
+        <GlassLoader variant="page" label="Loading doctor…" />
+      </main>
+    )
   }
 
   const readOnlyCore = !isStaff && !isNew

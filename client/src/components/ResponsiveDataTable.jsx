@@ -1,3 +1,5 @@
+import GlassLoader from './GlassLoader'
+
 /** Responsive table: horizontal scroll on tablet, card stack on mobile. */
 export default function ResponsiveDataTable({
   columns,
@@ -8,17 +10,7 @@ export default function ResponsiveDataTable({
   mobileTitle = (row) => row.title || row.name || row.id,
 }) {
   if (loading) {
-    return (
-      <div className="cp-card space-y-3 p-5" aria-busy="true" aria-label="Loading records">
-        {[0, 1, 2, 3].map((idx) => (
-          <div
-            key={idx}
-            className="h-10 animate-pulse rounded-lg"
-            style={{ background: 'var(--cp-surface-2)' }}
-          />
-        ))}
-      </div>
-    )
+    return <GlassLoader variant="list" label="Loading records…" />
   }
 
   if (!rows?.length) {

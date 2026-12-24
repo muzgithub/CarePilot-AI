@@ -14,6 +14,7 @@ import {
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { llmSourceBadgeClass, llmSourceLabel } from '../lib/llmSourceLabel'
+import GlassLoader from '../components/GlassLoader'
 import PageNextStep from '../components/PageNextStep'
 
 const bandClass = {
@@ -343,7 +344,11 @@ export default function HealthInterviewDetailPage() {
   }
 
   if (loading) {
-    return <main className="mx-auto max-w-3xl px-6 py-10 text-slate-400">Loading...</main>
+    return (
+      <main className="mx-auto max-w-3xl px-6 py-10">
+        <GlassLoader variant="page" label="Loading symptom form…" />
+      </main>
+    )
   }
 
   if (!interview) {

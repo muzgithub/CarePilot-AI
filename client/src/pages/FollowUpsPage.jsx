@@ -11,6 +11,7 @@ import {
   generateAppointmentReminder,
   generateMedicineReminders,
 } from '../api/client'
+import GlassLoader from '../components/GlassLoader'
 import { useAuth } from '../context/AuthContext'
 
 const CAN_GENERATE = ['admin', 'navigator', 'doctor']
@@ -210,6 +211,7 @@ export default function FollowUpsPage() {
             Due now: {upcoming?.due_now_count ?? 0}
           </p>
         </div>
+        {loading && <GlassLoader variant="inline" label="Loading upcoming reminders…" />}
         {!loading && (upcoming?.items || []).length === 0 && (
           <p className="text-sm text-slate-500">No upcoming reminders.</p>
         )}
@@ -409,7 +411,7 @@ export default function FollowUpsPage() {
         </div>
 
         {loading ? (
-          <p className="text-slate-400">Loading...</p>
+          <GlassLoader variant="list" label="Loading reminders…" />
         ) : (
           <div className="space-y-3">
             {items.map((r) => (

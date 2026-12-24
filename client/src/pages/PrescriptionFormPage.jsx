@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import AppPageShell from '../components/AppPageShell'
+import GlassLoader from '../components/GlassLoader'
 import {
   createPrescription,
   explainPrescription,
@@ -287,7 +288,7 @@ export default function PrescriptionFormPage() {
   if (loading) {
     return (
       <AppPageShell title={isNew ? 'New prescription' : 'Prescription'}>
-        <p style={{ color: 'var(--cp-muted)' }}>{t('loading')}</p>
+        <GlassLoader variant="list" label="Loading prescription…" />
       </AppPageShell>
     )
   }

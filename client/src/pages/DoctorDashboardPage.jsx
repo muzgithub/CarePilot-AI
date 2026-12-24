@@ -6,6 +6,7 @@ import {
   markAppointmentNoShow,
   regenerateDoctorBriefing,
 } from '../api/client'
+import GlassLoader from '../components/GlassLoader'
 import VisitAttendanceModal from '../components/VisitAttendanceModal'
 import SuggestDoctorModal from '../components/SuggestDoctorModal'
 import PageNextStep from '../components/PageNextStep'
@@ -204,7 +205,11 @@ export default function DoctorDashboardPage() {
   }, [workspace?.patient?.id, user?.role])
 
   if (loading) {
-    return <main className="mx-auto max-w-6xl px-6 py-10 text-slate-400">Loading desk...</main>
+    return (
+      <main className="mx-auto max-w-6xl px-6 py-10">
+        <GlassLoader variant="page" label="Loading doctor desk…" />
+      </main>
+    )
   }
 
   return (
@@ -356,11 +361,7 @@ export default function DoctorDashboardPage() {
             </div>
           )}
 
-          {loadingWorkspace && (
-            <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 text-sm text-slate-500">
-              Loading patient workspace...
-            </div>
-          )}
+          {loadingWorkspace && <GlassLoader variant="list" label="Loading patient workspace…" />}
 
           {workspace && !loadingWorkspace && (
             <>

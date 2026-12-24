@@ -16,6 +16,7 @@ import {
   YAxis,
 } from 'recharts'
 import AppPageShell from '../components/AppPageShell'
+import GlassLoader from '../components/GlassLoader'
 import PageNextStep from '../components/PageNextStep'
 import { fetchAnalytics } from '../api/client'
 
@@ -177,20 +178,7 @@ export default function AnalyticsPage() {
     >
       {error && <p className="cp-alert cp-alert-error">{error}</p>}
 
-      {loading && (
-        <div className="space-y-6" aria-busy="true" aria-label="Loading analytics">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {[0, 1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="cp-card h-28 animate-pulse p-5" style={{ background: 'var(--cp-surface-2)' }} />
-            ))}
-          </div>
-          <div className="grid gap-6 lg:grid-cols-2">
-            {[0, 1].map((i) => (
-              <div key={i} className="cp-card h-80 animate-pulse p-5" style={{ background: 'var(--cp-surface-2)' }} />
-            ))}
-          </div>
-        </div>
-      )}
+      {loading && <GlassLoader variant="list" label="Loading analytics…" rows={5} />}
 
       {!loading && data && (
         <>
