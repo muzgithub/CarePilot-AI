@@ -111,7 +111,38 @@ export async function journeyForPatient(patientId, actor) {
     ),
   )
 
-  const interviews = await HealthInterview.find({ patient_id: patientId }).sort({ created_at: 1 })
+  const [
+    interviews,
+    lifestyles,
+    specialists,
+    appointments,
+    reports,
+    prescriptions,
+    orders,
+    payments,
+    followUps,
+    notes,
+  ] = await Promise.all([
+    HealthInterview.find({ patient_id: patientId }).sort({ created_at: 1 }).lean(),
+    LifestyleAnalysis.find({ patient_id: patientId }).sort({ created_at: 1 }).lean(),
+    SpecialistRecommendation.find({ patient_id: patientId }).sort({ created_at: 1 }).lean(),
+    Appointment.find({ patient_id: patientId }).sort({ scheduled_at: 1 }).lean(),
+    MedicalReport.find({ patient_id: patientId }).sort({ created_at: 1 }).lean(),
+    Prescription.find({ patient_id: patientId }).sort({ created_at: 1 }).lean(),
+    PharmacyOrder.find({ patient_id: patientId }).sort({ created_at: 1 }).lean(),
+    Payment.find({ patient_id: patientId }).sort({ created_at: 1 }).lean(),
+    FollowUp.find({ patient_id: patientId }).sort({ due_at: 1 }).lean(),
+    patient.user_id
+      ? Notification.find({ user_id: patient.user_id }).sort({ created_at: 1 }).limit(40).lean()
+      : Promise.resolve([]),
+  ])
+
+  const doctorIds = [...new Set(appointments.map((row) => String(row.doctor_id)))]
+  const doctors = doctorIds.length
+    ? await Doctor.find({ _id: { $in: doctorIds } }).select('full_name').lean()
+    : []
+  const doctorMap = new Map(doctors.map((doctor) => [doctor._id.toString(), doctor]))
+
   for (const row of interviews) {
     events.push(
       event(
@@ -127,7 +158,6 @@ export async function journeyForPatient(patientId, actor) {
     )
   }
 
-  const lifestyles = await LifestyleAnalysis.find({ patient_id: patientId }).sort({ created_at: 1 })
   for (const row of lifestyles) {
     const score = row.overall_score
     const band = row.overall_band
@@ -146,9 +176,6 @@ export async function journeyForPatient(patientId, actor) {
     )
   }
 
-  const specialists = await SpecialistRecommendation.find({ patient_id: patientId }).sort({
-    created_at: 1,
-  })
   for (const row of specialists) {
     events.push(
       event(
@@ -164,9 +191,8 @@ export async function journeyForPatient(patientId, actor) {
     )
   }
 
-  const appointments = await Appointment.find({ patient_id: patientId }).sort({ scheduled_at: 1 })
   for (const row of appointments) {
-    const doctor = await Doctor.findById(row.doctor_id)
+    const doctor = doctorMap.get(String(row.doctor_id))
     events.push(
       event(
         'appointment',
@@ -181,7 +207,6 @@ export async function journeyForPatient(patientId, actor) {
     )
   }
 
-  const reports = await MedicalReport.find({ patient_id: patientId }).sort({ created_at: 1 })
   for (const row of reports) {
     events.push(
       event(
@@ -197,7 +222,6 @@ export async function journeyForPatient(patientId, actor) {
     )
   }
 
-  const prescriptions = await Prescription.find({ patient_id: patientId }).sort({ created_at: 1 })
   for (const row of prescriptions) {
     events.push(
       event(
@@ -213,7 +237,6 @@ export async function journeyForPatient(patientId, actor) {
     )
   }
 
-  const orders = await PharmacyOrder.find({ patient_id: patientId }).sort({ created_at: 1 })
   for (const row of orders) {
     events.push(
       event(
@@ -229,7 +252,6 @@ export async function journeyForPatient(patientId, actor) {
     )
   }
 
-  const payments = await Payment.find({ patient_id: patientId }).sort({ created_at: 1 })
   for (const row of payments) {
     events.push(
       event(
@@ -245,7 +267,6 @@ export async function journeyForPatient(patientId, actor) {
     )
   }
 
-  const followUps = await FollowUp.find({ patient_id: patientId }).sort({ due_at: 1 })
   for (const row of followUps) {
     events.push(
       event(
@@ -261,10 +282,7 @@ export async function journeyForPatient(patientId, actor) {
     )
   }
 
-  if (patient.user_id) {
-    const notes = await Notification.find({ user_id: patient.user_id })
-      .sort({ created_at: 1 })
-      .limit(40)
+  if (notes.length) {
     for (const row of notes) {
       events.push(
         event(

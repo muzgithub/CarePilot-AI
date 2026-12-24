@@ -22,12 +22,7 @@ function assertCanWrite(actor) {
   }
 }
 
-async function mapReminder(row) {
-  const [patient, appointment, prescription] = await Promise.all([
-    Patient.findById(row.patient_id),
-    row.appointment_id ? Appointment.findById(row.appointment_id) : null,
-    row.prescription_id ? Prescription.findById(row.prescription_id) : null,
-  ])
+function mapReminder(row, patient = null, appointment = null, prescription = null) {
   const due = new Date(row.due_at)
   const now = new Date()
   return {
@@ -58,6 +53,33 @@ async function mapReminder(row) {
   }
 }
 
+async function mapReminders(rows) {
+  const patientIds = [...new Set(rows.map((row) => row.patient_id?.toString()).filter(Boolean))]
+  const appointmentIds = [...new Set(rows.map((row) => row.appointment_id?.toString()).filter(Boolean))]
+  const prescriptionIds = [...new Set(rows.map((row) => row.prescription_id?.toString()).filter(Boolean))]
+  const [patients, appointments, prescriptions] = await Promise.all([
+    patientIds.length ? Patient.find({ _id: { $in: patientIds } }).lean() : [],
+    appointmentIds.length ? Appointment.find({ _id: { $in: appointmentIds } }).lean() : [],
+    prescriptionIds.length ? Prescription.find({ _id: { $in: prescriptionIds } }).lean() : [],
+  ])
+  const patientMap = new Map(patients.map((p) => [p._id.toString(), p]))
+  const appointmentMap = new Map(appointments.map((a) => [a._id.toString(), a]))
+  const prescriptionMap = new Map(prescriptions.map((rx) => [rx._id.toString(), rx]))
+  return rows.map((row) =>
+    mapReminder(
+      row,
+      patientMap.get(row.patient_id?.toString()) || null,
+      row.appointment_id ? appointmentMap.get(row.appointment_id.toString()) || null : null,
+      row.prescription_id ? prescriptionMap.get(row.prescription_id.toString()) || null : null,
+    ),
+  )
+}
+
+async function mapReminderDoc(row) {
+  const [mapped] = await mapReminders([row])
+  return mapped
+}
+
 function canAccess(actor, reminder) {
   if (['admin', 'navigator', 'doctor'].includes(actor.role)) return true
   if (actor.role === 'patient') {
@@ -84,12 +106,14 @@ export async function listFollowUps(actor, query = {}) {
   const page = Math.max(1, Number(query.page) || 1)
   const perPage = Math.min(50, Math.max(5, Number(query.per_page || query.perPage) || 10))
   const filter = await buildScopeFilter(actor, query)
-  const total = await FollowUp.countDocuments(filter)
-  const rows = await FollowUp.find(filter)
-    .sort({ due_at: 1 })
-    .skip((page - 1) * perPage)
-    .limit(perPage)
-  const items = await Promise.all(rows.map(mapReminder))
+  const [total, rows] = await Promise.all([
+    FollowUp.countDocuments(filter),
+    FollowUp.find(filter)
+      .sort({ due_at: 1 })
+      .skip((page - 1) * perPage)
+      .limit(perPage),
+  ])
+  const items = await mapReminders(rows)
   items.sort((a, b) => {
     const rank = { scheduled: 0, completed: 1, cancelled: 2 }
     return (rank[a.status] ?? 9) - (rank[b.status] ?? 9)
@@ -111,7 +135,7 @@ export async function upcomingFollowUps(actor, hours = 48) {
   const dueBefore = new Date(Date.now() + h * 3600 * 1000)
   const filter = await buildScopeFilter(actor, { status: 'scheduled', due_before: dueBefore })
   const rows = await FollowUp.find(filter).sort({ due_at: 1 }).limit(50)
-  const items = await Promise.all(rows.map(mapReminder))
+  const items = await mapReminders(rows)
   return {
     hours: h,
     items,
@@ -124,7 +148,7 @@ export async function findFollowUp(id, actor) {
   if (!mongoose.isValidObjectId(id)) return null
   const row = await FollowUp.findById(id)
   if (!row) return null
-  const reminder = await mapReminder(row)
+  const reminder = await mapReminderDoc(row)
   if (!canAccess(actor, reminder)) throw httpError('Forbidden', 403)
   reminder.disclaimer = DISCLAIMER
   return reminder

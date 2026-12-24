@@ -53,6 +53,9 @@ const paymentSchema = new mongoose.Schema(
   { timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' } },
 )
 
+paymentSchema.index({ status: 1, appointment_id: 1 })
+paymentSchema.index({ status: 1, pharmacy_order_id: 1 })
+
 paymentSchema.statics.nextNumber = async function nextNumber(when = new Date()) {
   const y = when.getFullYear()
   const m = String(when.getMonth() + 1).padStart(2, '0')

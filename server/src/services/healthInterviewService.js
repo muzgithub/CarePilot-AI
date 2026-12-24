@@ -376,11 +376,13 @@ export async function listHealthInterviews(actor, { patientId, page = 1, perPage
     filter.patient_id = new mongoose.Types.ObjectId(patientId)
   }
 
-  const total = await HealthInterview.countDocuments(filter)
-  const rows = await HealthInterview.find(filter)
-    .sort({ created_at: -1, _id: -1 })
-    .skip((page - 1) * perPage)
-    .limit(perPage)
+  const [total, rows] = await Promise.all([
+    HealthInterview.countDocuments(filter),
+    HealthInterview.find(filter)
+      .sort({ created_at: -1, _id: -1 })
+      .skip((page - 1) * perPage)
+      .limit(perPage),
+  ])
 
   const patientIds = [...new Set(rows.map((r) => r.patient_id.toString()))]
   const patients = await Patient.find({ _id: { $in: patientIds } })

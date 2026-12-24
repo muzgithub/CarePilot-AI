@@ -24,6 +24,40 @@ const api = axios.create({
   },
 })
 
+const GET_CACHE_TTL_MS = 8000
+const getCache = new Map()
+const getInflight = new Map()
+
+function getCacheKey(url, config = {}) {
+  return `${url}?${JSON.stringify(config.params || {})}`
+}
+
+function clearGetCache() {
+  getCache.clear()
+}
+
+const nativeGet = api.get.bind(api)
+api.get = function cachedGet(url, config = {}) {
+  if (config.skipCache) return nativeGet(url, config)
+  const key = getCacheKey(url, config)
+  const hit = getCache.get(key)
+  if (hit && Date.now() - hit.at < GET_CACHE_TTL_MS) {
+    return Promise.resolve(hit.response)
+  }
+  if (getInflight.has(key)) return getInflight.get(key)
+
+  const pending = nativeGet(url, config)
+    .then((response) => {
+      getCache.set(key, { at: Date.now(), response })
+      return response
+    })
+    .finally(() => {
+      getInflight.delete(key)
+    })
+  getInflight.set(key, pending)
+  return pending
+}
+
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem(TOKEN_KEY)
   if (token) {
@@ -36,7 +70,11 @@ api.interceptors.request.use((config) => {
 })
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const method = String(response.config?.method || 'get').toLowerCase()
+    if (method !== 'get') clearGetCache()
+    return response
+  },
   (error) => {
     const status = error?.response?.status
     if (!error.response) {

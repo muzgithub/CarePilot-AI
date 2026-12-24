@@ -50,7 +50,7 @@ const doctorSchema = new mongoose.Schema(
     specialization: { type: String, required: true, trim: true },
     consultation_fee: { type: Number, default: 500, min: 0 },
     bio: { type: String, default: null },
-    is_active: { type: Boolean, default: true },
+    is_active: { type: Boolean, default: true, index: true },
     working_hours: {
       type: [workingHourSchema],
       default: defaultWorkingHours,

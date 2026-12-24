@@ -240,15 +240,22 @@ export async function listReferralsForPatient(actor, patientId) {
   if (!patient) throw httpError('Patient not found', 404)
   if (!(await canAccessPatient(actor, patient))) throw httpError('Forbidden', 403)
 
-  const rows = await DoctorReferral.find({ patient_id: patientId }).sort({ created_at: -1 }).limit(30)
-  const items = []
-  for (const row of rows) {
-    const [fromDoctor, toDoctor] = await Promise.all([
-      Doctor.findById(row.from_doctor_id),
-      Doctor.findById(row.to_doctor_id),
-    ])
-    items.push(mapReferral(row, fromDoctor, toDoctor, patient))
-  }
+  const rows = await DoctorReferral.find({ patient_id: patientId }).sort({ created_at: -1 }).limit(30).lean()
+  const doctorIds = [
+    ...new Set(rows.flatMap((row) => [row.from_doctor_id.toString(), row.to_doctor_id.toString()])),
+  ]
+  const doctors = doctorIds.length
+    ? await Doctor.find({ _id: { $in: doctorIds } }).select('full_name department').lean()
+    : []
+  const doctorMap = new Map(doctors.map((doctor) => [doctor._id.toString(), doctor]))
+  const items = rows.map((row) =>
+    mapReferral(
+      row,
+      doctorMap.get(row.from_doctor_id.toString()) || null,
+      doctorMap.get(row.to_doctor_id.toString()) || null,
+      patient,
+    ),
+  )
   return { items, disclaimer: DISCLAIMER }
 }
 
