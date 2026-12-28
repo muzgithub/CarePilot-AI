@@ -24,6 +24,8 @@ const api = axios.create({
   },
 })
 
+export const SESSION_EXPIRED_EVENT = 'carepilot:session-expired'
+
 const GET_CACHE_TTL_MS = 8000
 const getCache = new Map()
 const getInflight = new Map()
@@ -77,6 +79,15 @@ api.interceptors.response.use(
   },
   (error) => {
     const status = error?.response?.status
+    const token = localStorage.getItem(TOKEN_KEY)
+    if (
+      status === 401 &&
+      token &&
+      error.config?.url !== '/api/auth/login' &&
+      error.config?.headers?.Authorization === `Bearer ${token}`
+    ) {
+      window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT))
+    }
     if (!error.response) {
       error.message =
         'Cannot reach the CarePilot server. Start the API with: cd server && npm run dev'
@@ -122,6 +133,14 @@ export async function logoutRequest() {
 
 export async function meRequest() {
   const { data } = await api.get('/api/auth/me')
+  return data
+}
+
+export async function changePasswordRequest(currentPassword, newPassword) {
+  const { data } = await api.post('/api/auth/change-password', {
+    current_password: currentPassword,
+    new_password: newPassword,
+  })
   return data
 }
 

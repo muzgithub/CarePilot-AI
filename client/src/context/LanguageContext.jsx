@@ -88,6 +88,7 @@ const EN = {
   "saveDraft": "Save draft",
   "viewDetail": "View detail",
   "backToWebsite": "← Back to hospital website",
+  "changePassword": "Change password",
   "nextStep": "Next step",
   "dismiss": "Dismiss"
 }
@@ -178,6 +179,7 @@ const HI = {
   "saveDraft": "ड्राफ्ट सेव",
   "viewDetail": "विवरण देखें",
   "backToWebsite": "← अस्पताल वेबसाइट पर वापस",
+  "changePassword": "पासवर्ड बदलें",
   "nextStep": "अगला कदम",
   "dismiss": "बंद करें"
 }
@@ -268,6 +270,7 @@ const TA = {
   "saveDraft": "வரைவு சேமி",
   "viewDetail": "விவரம் காண்",
   "backToWebsite": "← மருத்துவமனை தளத்திற்கு திரும்ப",
+  "changePassword": "கடவுச்சொல்லை மாற்று",
   "nextStep": "அடுத்த படி",
   "dismiss": "மூடு"
 }

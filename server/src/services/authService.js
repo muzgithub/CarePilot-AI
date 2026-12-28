@@ -4,6 +4,7 @@ import { Patient } from '../models/Patient.js'
 import { PasswordReset } from '../models/PasswordReset.js'
 import { env, ROLES } from '../config/env.js'
 import { signToken } from '../utils/jwt.js'
+import { hasActiveDoctorProfile } from '../middleware/auth.js'
 import { appUrl, sendMail, wrapEmailHtml } from './mailService.js'
 import { deliverToUser, notifyAdmins } from './notificationService.js'
 
@@ -30,6 +31,9 @@ export async function attemptLogin(email, password) {
   const ok = await user.comparePassword(password)
   if (!ok) {
     return { user: null, reason: 'invalid' }
+  }
+  if (!(await hasActiveDoctorProfile(user))) {
+    return { user: null, reason: 'inactive_doctor' }
   }
   if (!user.email_verified && user.role === 'patient') {
     return { user, reason: 'unverified' }
@@ -344,6 +348,55 @@ export async function resetPassword(token, password) {
   }
 
   return true
+}
+
+const CHANGE_PASSWORD_WINDOW_MS = 15 * 60 * 1000
+const CHANGE_PASSWORD_MAX_FAILS = 5
+const changePasswordFails = new Map()
+
+export async function changePassword(userId, currentPassword, newPassword) {
+  const key = String(userId)
+  const fails = changePasswordFails.get(key)
+  if (fails && Date.now() - fails.start >= CHANGE_PASSWORD_WINDOW_MS) changePasswordFails.delete(key)
+  if ((changePasswordFails.get(key)?.count || 0) >= CHANGE_PASSWORD_MAX_FAILS) {
+    const err = new Error('Too many incorrect attempts. Please try again in 15 minutes.')
+    err.status = 429
+    throw err
+  }
+
+  const current = String(currentPassword || '')
+  const next = String(newPassword || '')
+  const errors = {}
+  if (!current) errors.current_password = 'Current password is required.'
+  if (next.length < 8) errors.new_password = 'New password must be at least 8 characters.'
+  else if (next === current) errors.new_password = 'New password must be different from the current password.'
+  if (Object.keys(errors).length) throw validationError(errors)
+
+  const user = await User.findById(userId).select('+password_hash')
+  if (!user || !(await user.comparePassword(current))) {
+    const hit = changePasswordFails.get(key) || { start: Date.now(), count: 0 }
+    hit.count += 1
+    changePasswordFails.set(key, hit)
+    throw validationError({ current_password: 'Current password is incorrect.' })
+  }
+  changePasswordFails.delete(key)
+
+  user.password_hash = await User.hashPassword(next)
+  await user.save()
+  await PasswordReset.updateMany({ user_id: user._id, used_at: null }, { used_at: new Date() })
+
+  try {
+    await deliverToUser({
+      user_id: user._id,
+      channel: 'in_app',
+      title: 'Password updated',
+      body: 'Your CarePilot password was changed successfully.',
+      priority: 'normal',
+      also_email: true,
+    })
+  } catch {
+    // ignore
+  }
 }
 
 export function issueAuthPayload(user) {
