@@ -1,3 +1,4 @@
+import Icon from './Icon'
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { fetchNextStep } from '../api/client'
@@ -59,12 +60,12 @@ export default function PageNextStep({
         <div className="cp-page-next-step-copy">
           {!isCompact && (
             <p className="cp-next-step-kicker">
-              {display.ai_enabled ? '🤖 AI-guided · ' : ''}
+              {display.ai_enabled ? <><Icon name="spark" size={12} /> AI-guided · </> : ''}
               {payload.on_target_page ? 'On this page' : t('nextStep') || 'Suggested action'}
             </p>
           )}
           <p className={isCompact ? 'text-sm font-medium' : 'cp-next-step-title'}>
-            <span aria-hidden="true">{display.icon} </span>
+            <Icon name={display.icon} size={16} className="cp-inline-icon" />
             {display.title}
           </p>
           {display.hint && (
@@ -86,7 +87,7 @@ export default function PageNextStep({
               onClick={() => setHidden(true)}
               aria-label={t('dismiss') || 'Dismiss'}
             >
-              ✕
+              <Icon name="close" size={14} />
             </button>
           )}
         </div>
@@ -96,7 +97,7 @@ export default function PageNextStep({
         <div className="cp-page-next-step-secondary">
           {(payload.secondary_actions || []).map((action) => (
             <Link key={`${action.to}-${action.title}`} to={action.to} className="cp-page-next-step-chip">
-              {action.icon} {action.title}
+              <Icon name={action.icon} size={13} className="cp-inline-icon" />{action.title}
             </Link>
           ))}
         </div>

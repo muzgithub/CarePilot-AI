@@ -1,3 +1,4 @@
+import Icon from '../components/Icon'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -162,7 +163,7 @@ export default function AnalyticsPage() {
                 className="rounded-lg px-3 py-1.5 text-xs font-semibold transition"
                 style={
                   days === d
-                    ? { background: 'var(--cp-accent)', color: '#ffffff' }
+                    ? { background: 'var(--cp-gradient)', color: '#ffffff', borderColor: 'transparent' }
                     : { color: 'var(--cp-muted)' }
                 }
               >
@@ -216,7 +217,7 @@ export default function AnalyticsPage() {
                       }}
                       aria-hidden="true"
                     >
-                      {meta.icon}
+                      <Icon name={meta.icon} size={20} />
                     </span>
                   </div>
                 </article>
@@ -228,7 +229,7 @@ export default function AnalyticsPage() {
             <section className="space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--cp-accent)' }}>
-                  ✨ Recommended Actions
+                  <Icon name="spark" size={14} className="cp-inline-icon" />Recommended Actions
                 </h2>
               </div>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -239,7 +240,7 @@ export default function AnalyticsPage() {
                     className="cp-card group block p-4 transition hover:-translate-y-0.5"
                   >
                     <p className="text-sm font-semibold" style={{ color: 'var(--cp-text)' }}>
-                      <span className="mr-1.5">{action.icon}</span>
+                      <Icon name={action.icon} size={16} className="cp-inline-icon" />
                       {action.title}
                     </p>
                     <p className="mt-1 text-xs" style={{ color: 'var(--cp-muted)' }}>

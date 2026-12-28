@@ -1,3 +1,4 @@
+import Icon from '../components/Icon'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -239,7 +240,7 @@ export default function ReportsPage() {
                   className="block w-full px-4 py-3 text-left hover:bg-slate-950/50"
                 >
                   <p className="text-sm text-slate-100">
-                    {r.is_image ? '🖼 ' : ''}
+                    {r.is_image ? <Icon name="image" size={15} className="cp-inline-icon" /> : ''}
                     {r.title}
                   </p>
                   <p className="mt-1 text-xs text-slate-500">

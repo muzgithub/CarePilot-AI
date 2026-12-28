@@ -1,3 +1,4 @@
+import Icon from './Icon'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { fetchNotificationUnreadCount, markAllNotificationsRead } from '../api/client'
@@ -87,16 +88,14 @@ export default function NotificationBell() {
     <div className="relative" ref={ref}>
       <button
         type="button"
-        className="cp-btn relative"
+        className="cp-btn cp-app-icon-btn relative"
         aria-label={count ? `${count} unread notifications` : 'Notifications'}
         aria-expanded={open}
         aria-haspopup="menu"
         title="Notifications"
         onClick={openPanel}
       >
-        <span aria-hidden="true" style={{ fontSize: '1.05rem' }}>
-          🔔
-        </span>
+        <Icon name="bell" />
         {count > 0 && (
           <span
             className="absolute -right-1 -top-1 min-w-[1.15rem] rounded-full px-1 text-center text-[10px] font-bold leading-5"

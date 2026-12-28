@@ -194,6 +194,21 @@ export async function updateDoctor(id, payload) {
   return data
 }
 
+export async function uploadDoctorPhoto(id, photo) {
+  const { data } = await api.put(`/api/doctors/${id}/photo`, { photo })
+  return data
+}
+
+export async function removeDoctorPhoto(id) {
+  const { data } = await api.delete(`/api/doctors/${id}/photo`)
+  return data
+}
+
+export function apiAssetUrl(path) {
+  if (!path) return ''
+  return /^https?:\/\//.test(path) ? path : `${API_BASE_URL}${path}`
+}
+
 export async function deleteDoctor(id) {
   const { data } = await api.delete(`/api/doctors/${id}`)
   return data

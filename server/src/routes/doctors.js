@@ -5,6 +5,8 @@ import {
   deleteDoctor,
   findDoctor,
   listDoctors,
+  removeDoctorPhoto,
+  saveDoctorPhoto,
   updateDoctor,
   updateWorkingHours,
 } from '../services/doctorService.js'
@@ -68,6 +70,27 @@ router.patch('/:id/working-hours', requireRoles('admin', 'navigator', 'doctor'),
     return success(res, { doctor }, 'Working hours updated')
   } catch (err) {
     if (err.status === 422) return error(res, err.message, 422, err.errors)
+    if (err.status) return error(res, err.message, err.status)
+    return next(err)
+  }
+})
+
+router.put('/:id/photo', requireRoles('admin', 'navigator', 'doctor'), async (req, res, next) => {
+  try {
+    const doctor = await saveDoctorPhoto(req.params.id, req.body?.photo, req.user)
+    return success(res, { doctor }, 'Doctor photo updated')
+  } catch (err) {
+    if (err.status === 422) return error(res, err.errors?.photo || err.message, 422, err.errors)
+    if (err.status) return error(res, err.message, err.status)
+    return next(err)
+  }
+})
+
+router.delete('/:id/photo', requireRoles('admin', 'navigator', 'doctor'), async (req, res, next) => {
+  try {
+    const doctor = await removeDoctorPhoto(req.params.id, req.user)
+    return success(res, { doctor }, 'Doctor photo removed')
+  } catch (err) {
     if (err.status) return error(res, err.message, err.status)
     return next(err)
   }

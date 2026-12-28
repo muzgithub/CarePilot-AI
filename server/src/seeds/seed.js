@@ -12,6 +12,7 @@ import { Doctor, defaultWorkingHours } from '../models/Doctor.js'
 import { HealthInterview } from '../models/HealthInterview.js'
 import { PharmacyMedicine } from '../models/PharmacyMedicine.js'
 import { DISCLAIMER } from '../config/constants.js'
+import { seedDoctorPhotos } from './doctorPhotos.js'
 
 const DEMO_MEDICINES = [
   { sku: 'MED-0001', name: 'Paracetamol', strength: '500 mg', form: 'Tablet', unit_price: 12.5, stock_qty: 120, reorder_level: 30 },
@@ -162,6 +163,8 @@ async function seed() {
       await ensureDoctorForUser(user)
     }
   }
+
+  await seedDoctorPhotos()
 
   const demoPatient = await Patient.findOne({ email: 'patient@carepilot.local' })
   const patientUser = await User.findOne({ email: 'patient@carepilot.local' })

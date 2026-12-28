@@ -1,3 +1,4 @@
+import Icon from './Icon'
 import { useState } from 'react'
 import { formatINR } from '../lib/currency'
 
@@ -66,7 +67,7 @@ export default function ManualCollectModal({ payment, payableItems, onClose, onC
                 onClick={() => setMethod(m.id)}
                 className={`cp-payments-method ${method === m.id ? 'is-selected' : ''}`}
               >
-                <span>{m.icon}</span>
+                <span className="cp-icon-tile"><Icon name={m.icon} /></span>
                 <span className="text-sm font-medium">{m.label}</span>
               </button>
             ))}

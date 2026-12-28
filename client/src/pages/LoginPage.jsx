@@ -1,3 +1,4 @@
+import Icon from '../components/Icon'
 ﻿import { useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import AuthSidePanel from '../components/AuthSidePanel'
@@ -64,7 +65,7 @@ export default function LoginPage() {
             aria-label={theme === 'dark' ? t('lightMode') : t('darkMode')}
             title={theme === 'dark' ? t('lightMode') : t('darkMode')}
           >
-            <span aria-hidden="true">{theme === 'dark' ? '☀' : '🌙'}</span>
+            <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
           </button>
         </div>
 

@@ -34,6 +34,7 @@ import publicSiteRoutes from './routes/publicSite.js'
 import publicPaymentsRoutes from './routes/publicPayments.js'
 import { handleRazorpayWebhook } from './services/paymentWebhookService.js'
 import { runPaymentReminderCron } from './services/paymentCronService.js'
+import { seedDoctorPhotos } from './seeds/doctorPhotos.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -150,6 +151,7 @@ async function main() {
     }, 60 * 60 * 1000)
     cronHandle.unref?.()
     runPaymentReminderCron().catch(() => {})
+    seedDoctorPhotos().catch((err) => console.warn('[seed:doctor-photos]', err.message))
   })
 
   const shutdown = (signal) => {

@@ -1,6 +1,6 @@
 export default function FeeStatusBadge({ status, paid }) {
   if (paid || status === 'paid') {
-    return <span className="cp-badge cp-badge-teal text-[0.65rem]">Paid</span>
+    return <span className="cp-badge cp-badge-ok text-[0.65rem]">Paid</span>
   }
   if (status === 'failed') {
     return <span className="cp-badge cp-badge-rose text-[0.65rem]">Failed</span>

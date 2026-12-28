@@ -50,6 +50,8 @@ const doctorSchema = new mongoose.Schema(
     specialization: { type: String, required: true, trim: true },
     consultation_fee: { type: Number, default: 500, min: 0 },
     bio: { type: String, default: null },
+    photo_updated_at: { type: Date, default: null },
+    demo_photo_seeded: { type: Boolean, default: false },
     is_active: { type: Boolean, default: true, index: true },
     working_hours: {
       type: [workingHourSchema],
@@ -79,6 +81,9 @@ doctorSchema.methods.toPublicJSON = function toPublicJSON({ withHours = true } =
     specialization: this.specialization,
     consultation_fee: Number(this.consultation_fee),
     bio: this.bio,
+    photo_url: this.photo_updated_at
+      ? `/api/public/doctors/${this._id}/photo?v=${new Date(this.photo_updated_at).getTime()}`
+      : null,
     is_active: Boolean(this.is_active),
     created_at: this.created_at,
     updated_at: this.updated_at,

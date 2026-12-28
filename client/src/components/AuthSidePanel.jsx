@@ -1,3 +1,4 @@
+import Icon from './Icon'
 import CarePilotLogo from './CarePilotLogo'
 import { DEVELOPER_CREDIT } from '../lib/credits'
 import { AUTH_HIGHLIGHTS } from '../data/siteAssets'
@@ -19,7 +20,7 @@ export default function AuthSidePanel({ subtitle = 'Hospital care platform' }) {
           {AUTH_HIGHLIGHTS.map((item) => (
             <li key={item.title}>
               <span className="cp-auth-side-list-icon" aria-hidden="true">
-                {item.icon}
+                <Icon name={item.icon} size={20} />
               </span>
               <div>
                 <strong>{item.title}</strong>

@@ -3,10 +3,14 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   createDoctor,
   fetchDoctor,
+  removeDoctorPhoto,
   updateDoctor,
   updateDoctorWorkingHours,
+  uploadDoctorPhoto,
 } from '../api/client'
+import DoctorPhoto from '../components/DoctorPhoto'
 import GlassLoader from '../components/GlassLoader'
+import Icon from '../components/Icon'
 import { useAuth } from '../context/AuthContext'
 
 const emptyForm = {
@@ -37,6 +41,21 @@ const defaultHours = [
 }))
 
 const STAFF = ['admin', 'navigator']
+const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+
+async function resizePhoto(file) {
+  const bitmap = await createImageBitmap(file)
+  const scale = Math.min(1, 800 / Math.max(bitmap.width, bitmap.height))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.round(bitmap.width * scale)
+  canvas.height = Math.round(bitmap.height * scale)
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = '#ffffff'
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+  bitmap.close?.()
+  return canvas.toDataURL('image/jpeg', 0.85)
+}
 
 export default function DoctorFormPage() {
   const { id } = useParams()
@@ -51,6 +70,9 @@ export default function DoctorFormPage() {
   const [loading, setLoading] = useState(!isNew)
   const [saving, setSaving] = useState(false)
   const [savingHours, setSavingHours] = useState(false)
+  const [photo, setPhoto] = useState(null)
+  const [photoBusy, setPhotoBusy] = useState(false)
+  const [photoNote, setPhotoNote] = useState('')
 
   useEffect(() => {
     if (isNew) return
@@ -60,6 +82,7 @@ export default function DoctorFormPage() {
         if (!active) return
         const d = res?.data?.doctor
         if (!d) throw new Error('Doctor not found')
+        setPhoto(d.photo_url || null)
         setForm({
           full_name: d.full_name || '',
           email: d.email || '',
@@ -120,7 +143,15 @@ export default function DoctorFormPage() {
           return
         }
         const res = await createDoctor(payload)
-        navigate(`/app/doctors/${res.data.doctor.id}`, { replace: true })
+        const newId = res.data.doctor.id
+        if (photo?.startsWith('data:')) {
+          try {
+            await uploadDoctorPhoto(newId, photo)
+          } catch (err) {
+            setPhotoNote(`Doctor created, but the photo was not saved: ${err?.response?.data?.message || err.message}`)
+          }
+        }
+        navigate(`/app/doctors/${newId}`, { replace: true })
         return
       }
       delete payload.password
@@ -132,6 +163,50 @@ export default function DoctorFormPage() {
       setMessage(err?.response?.data?.message || err.message || 'Save failed')
     } finally {
       setSaving(false)
+    }
+  }
+
+  async function handlePhoto(e) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    if (!PHOTO_TYPES.includes(file.type)) {
+      setPhotoNote('Upload a JPG, PNG or WebP image.')
+      return
+    }
+    setPhotoBusy(true)
+    setPhotoNote('')
+    try {
+      const dataUrl = await resizePhoto(file)
+      if (isNew) {
+        setPhoto(dataUrl)
+        return
+      }
+      const res = await uploadDoctorPhoto(id, dataUrl)
+      setPhoto(res?.data?.doctor?.photo_url || null)
+      setPhotoNote('Photo updated')
+    } catch (err) {
+      setPhotoNote(err?.response?.data?.message || err.message || 'Photo upload failed')
+    } finally {
+      setPhotoBusy(false)
+    }
+  }
+
+  async function handleRemovePhoto() {
+    if (isNew) {
+      setPhoto(null)
+      return
+    }
+    setPhotoBusy(true)
+    setPhotoNote('')
+    try {
+      await removeDoctorPhoto(id)
+      setPhoto(null)
+      setPhotoNote('Photo removed')
+    } catch (err) {
+      setPhotoNote(err?.response?.data?.message || err.message || 'Could not remove photo')
+    } finally {
+      setPhotoBusy(false)
     }
   }
 
@@ -180,6 +255,38 @@ export default function DoctorFormPage() {
         className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900/70 p-6"
       >
         <h2 className="text-sm font-medium text-slate-300">Profile</h2>
+        <div className="cp-doctor-upload">
+          <DoctorPhoto src={photo} name={form.full_name || 'Doctor'} className="cp-doctor-upload-preview" />
+          <div className="cp-doctor-upload-copy">
+            <p className="text-sm font-medium">Profile photo</p>
+            <p className="text-xs" style={{ color: 'var(--cp-muted)' }}>
+              Shown on the public Doctors page. JPG, PNG or WebP.
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <label className={`cp-btn cp-btn-sm${photoBusy ? ' opacity-60' : ''}`}>
+                <Icon name="upload" size={14} />
+                {photoBusy ? 'Please wait…' : photo ? 'Change photo' : 'Upload photo'}
+                <input
+                  type="file"
+                  accept={PHOTO_TYPES.join(',')}
+                  className="sr-only"
+                  disabled={photoBusy}
+                  onChange={handlePhoto}
+                />
+              </label>
+              {photo ? (
+                <button type="button" className="cp-btn cp-btn-sm" disabled={photoBusy} onClick={handleRemovePhoto}>
+                  Remove
+                </button>
+              ) : null}
+            </div>
+            {photoNote ? (
+              <p className="mt-2 text-xs font-medium" role="status" style={{ color: 'var(--cp-accent)' }}>
+                {photoNote}
+              </p>
+            ) : null}
+          </div>
+        </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Full name" error={errors.full_name}>
             <input
@@ -269,7 +376,7 @@ export default function DoctorFormPage() {
         )}
         <button
           type="submit"
-          disabled={saving}
+          disabled={saving || photoBusy}
           className="rounded-lg bg-teal-500 px-4 py-2.5 text-sm font-medium text-slate-950 hover:bg-teal-400 disabled:opacity-60"
         >
           {saving ? 'Saving...' : isNew ? 'Create doctor' : 'Save profile'}

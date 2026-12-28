@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import Icon from './Icon'
 
 export default function AppPageShell({
   title,
@@ -42,20 +43,20 @@ export default function AppPageShell({
 }
 
 /** ERP-style KPI stat tile */
-export function ErpKpiCard({ label, value, hint, icon, to, trend, className = '' }) {
+export function ErpKpiCard({ label, value, hint, icon, to, trend, tone = 'accent', className = '' }) {
   const cardClass = ['cp-erp-kpi-card', className].filter(Boolean).join(' ')
   const inner = (
     <>
       <div className="cp-erp-kpi-top">
+        <p className="cp-erp-kpi-label">{label}</p>
         {icon ? (
-          <span className="cp-erp-kpi-icon" aria-hidden="true">
-            {icon}
+          <span className={`cp-erp-kpi-icon cp-icon-tile is-${tone}`} aria-hidden="true">
+            <Icon name={icon} />
           </span>
         ) : null}
-        {trend ? <span className="cp-erp-kpi-trend">{trend}</span> : null}
       </div>
-      <p className="cp-erp-kpi-label">{label}</p>
       <p className="cp-erp-kpi-value">{value}</p>
+      {trend ? <span className="cp-erp-kpi-trend">{trend}</span> : null}
       {hint ? <p className="cp-erp-kpi-hint">{hint}</p> : null}
     </>
   )

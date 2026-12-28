@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { Doctor } from '../models/Doctor.js'
+import { findDoctorPhoto } from '../services/doctorService.js'
 import { authenticate, requireRoles } from '../middleware/auth.js'
 import { cacheGet, cacheSet } from '../utils/memoryCache.js'
 import { createContactEnquiry, createGuestBooking, listContactEnquiries, listGuestBookings, updateContactEnquiry, updateGuestBooking } from '../services/publicSiteService.js'
@@ -65,6 +66,20 @@ router.get('/doctors', async (_req, res, next) => {
     }
     cacheSet('public:doctors', payload, 30000)
     return success(res, payload)
+  } catch (err) {
+    return next(err)
+  }
+})
+
+router.get('/doctors/:id/photo', async (req, res, next) => {
+  try {
+    const photo = await findDoctorPhoto(req.params.id)
+    if (!photo) return error(res, 'Photo not found', 404)
+    res.set('Content-Type', photo.content_type)
+    res.set('X-Content-Type-Options', 'nosniff')
+    res.set('Cross-Origin-Resource-Policy', 'cross-origin')
+    res.set('Cache-Control', 'public, max-age=86400')
+    return res.send(photo.data)
   } catch (err) {
     return next(err)
   }

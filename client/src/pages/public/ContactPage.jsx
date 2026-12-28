@@ -1,3 +1,4 @@
+import Icon from '../../components/Icon'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { submitContactEnquiry } from '../../api/client'
@@ -75,8 +76,8 @@ export default function ContactPage() {
 
           <div className="space-y-6">
             <article className="cp-public-map cp-card flex min-h-64 flex-col items-center justify-center p-8 text-center">
-              <p className="text-4xl" aria-hidden="true">
-                📍
+              <p className="cp-icon-tile cp-icon-tile-lg" aria-hidden="true">
+                <Icon name="pin" size={28} />
               </p>
               <h2 className="mt-4 text-lg font-semibold">{c.contact.mapTitle}</h2>
               <p className="cp-public-card-text mt-2 max-w-sm">{c.contact.mapText}</p>
