@@ -154,7 +154,10 @@ export async function callGroq(
         }
         console.warn(`[groq] ${model} http_${res.status}`, body.slice(0, 300))
         if ([400, 404, 413, 429, 500, 503].includes(res.status)) {
-          if (res.status !== 400 && res.status !== 413) groqCooldownUntil.set(model, Date.now() + 60000)
+          if (res.status === 429) {
+            const wait = Number(body.match(/try again in ([\d.]+)s/i)?.[1])
+            groqCooldownUntil.set(model, Date.now() + (wait ? Math.min(60000, wait * 1000 + 500) : 60000))
+          } else if (res.status !== 400 && res.status !== 413) groqCooldownUntil.set(model, Date.now() + 60000)
           continue
         }
         return { ok: false, text: null, error: lastError, status: res.status, model }

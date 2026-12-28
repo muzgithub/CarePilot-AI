@@ -23,7 +23,7 @@ export function isDemoUser(user) {
 
 function isAllowedDemoWrite(req) {
   const fullPath = `${req.baseUrl || ''}${req.path || ''}`
-  return fullPath === '/api/auth/logout'
+  return fullPath === '/api/auth/logout' || fullPath === '/api/assistant/chat'
 }
 
 function extractBearer(req) {
