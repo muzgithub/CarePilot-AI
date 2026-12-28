@@ -170,9 +170,9 @@ Assistant reply:`,
 
   let reply
   let source
-  if (ai.reply) {
+    if (ai.reply) {
     reply = plainText(ai.reply)
-    source = ai.provider || 'gemini'
+      source = ai.provider || 'gemini'
   } else {
     reply = rulesAnswer(context)
     source = 'rules'

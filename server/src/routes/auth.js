@@ -1,8 +1,9 @@
 import { Router } from 'express'
 import { env } from '../config/env.js'
-import { authenticate } from '../middleware/auth.js'
+import { authenticate, requireRoles } from '../middleware/auth.js'
 import {
   attemptLogin,
+  changePassword,
   createPasswordReset,
   issueAuthPayload,
   registerPatient,
@@ -33,6 +34,9 @@ router.post('/login', async (req, res, next) => {
         email_unverified: true,
         email: user.email,
       })
+    }
+    if (reason === 'inactive_doctor') {
+      return error(res, 'This doctor account is inactive. Please contact the hospital admin.', 403)
     }
     if (!user) {
       return error(res, 'Invalid email or password', 401)
@@ -101,6 +105,17 @@ router.post('/logout', authenticate, (_req, res) => {
 
 router.get('/me', authenticate, (req, res) => {
   return success(res, { user: req.user.toPublicJSON(), mail: mailStatus() })
+})
+
+router.post('/change-password', authenticate, requireRoles('doctor', 'patient'), async (req, res, next) => {
+  try {
+    await changePassword(req.user._id, req.body?.current_password, req.body?.new_password)
+    return success(res, null, 'Password changed successfully')
+  } catch (err) {
+    if (err.status === 422) return error(res, Object.values(err.errors)[0] || err.message, 422, err.errors)
+    if (err.status === 429) return error(res, err.message, 429)
+    return next(err)
+  }
 })
 
 router.post('/forgot-password', async (req, res, next) => {

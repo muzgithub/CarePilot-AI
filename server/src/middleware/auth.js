@@ -1,17 +1,29 @@
 import { User } from '../models/User.js'
+import { Doctor } from '../models/Doctor.js'
 import { env } from '../config/env.js'
 import { error } from '../utils/response.js'
 import { verifyToken } from '../utils/jwt.js'
-import { cacheGet, cacheSet } from '../utils/memoryCache.js'
+import { cacheDelete, cacheGet, cacheSet } from '../utils/memoryCache.js'
 
 const AUTH_TTL_MS = 20000
+
+/** Doctor logins are only valid while linked to an active doctor profile. */
+export async function hasActiveDoctorProfile(user) {
+  if (user.role !== 'doctor') return true
+  return Boolean(await Doctor.exists({ user_id: user._id, is_active: true }))
+}
+
+export function clearAuthCache(userId) {
+  cacheDelete(`auth:${userId}`)
+}
 
 async function loadActiveUser(userId) {
   const key = `auth:${userId}`
   const cached = cacheGet(key)
   if (cached) return cached
   const user = await User.findById(userId)
-  if (user?.is_active) cacheSet(key, user, AUTH_TTL_MS)
+  if (!user?.is_active || !(await hasActiveDoctorProfile(user))) return null
+  cacheSet(key, user, AUTH_TTL_MS)
   return user
 }
 

@@ -7,6 +7,7 @@ import {
   meRequest,
   registerPatientRequest,
   resetPasswordRequest,
+  SESSION_EXPIRED_EVENT,
   setStoredToken,
 } from '../api/client'
 
@@ -64,6 +65,16 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     refreshUser()
   }, [refreshUser])
+
+  useEffect(() => {
+    function expire() {
+      setStoredToken(null)
+      setUser(null)
+      writeCachedUser(null)
+    }
+    window.addEventListener(SESSION_EXPIRED_EVENT, expire)
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, expire)
+  }, [])
 
   const login = useCallback(async (email, password) => {
     const res = await loginRequest(email, password)

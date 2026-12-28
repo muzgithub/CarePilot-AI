@@ -26,6 +26,7 @@ import PublicPayPage from './pages/PublicPayPage'
 import DemoGuidesPage from './pages/DemoGuidesPage'
 
 const AnalyticsPage = lazy(() => import('./pages/AnalyticsPage'))
+const ChangePasswordPage = lazy(() => import('./pages/ChangePasswordPage'))
 const AiLabPage = lazy(() => import('./pages/AiLabPage'))
 const ReportsPage = lazy(() => import('./pages/ReportsPage'))
 const IntegrationPage = lazy(() => import('./pages/IntegrationPage'))
@@ -97,6 +98,16 @@ export default function App() {
               <Route index element={<RoleHomeRedirect />} />
               <Route path="home" element={<SimpleHomePage />} />
               <Route path="dashboard" element={<Navigate to="/app/home" replace />} />
+              <Route
+                path="change-password"
+                element={
+                  <Lazy>
+                    <ProtectedRoute roles={['doctor', 'patient']}>
+                      <ChangePasswordPage />
+                    </ProtectedRoute>
+                  </Lazy>
+                }
+              />
 
               <Route
                 path="patients"

@@ -114,6 +114,7 @@ export default function AppLayout() {
 
   const primary = primaryNavForRole(user?.role)
   const more = moreNavForRole(user?.role)
+  const canChangePassword = ['doctor', 'patient'].includes(user?.role)
 
   useEffect(() => {
     setSidebarOpen(false)
@@ -196,6 +197,12 @@ export default function AppLayout() {
                 <span className="cp-sidebar-user-role">{user?.role}</span>
               </span>
             </div>
+            {canChangePassword ? (
+              <Link to="/app/change-password" className="cp-sidebar-foot-link" onClick={closeSidebar}>
+                <Icon name="lock" size={14} />
+                {t('changePassword')}
+              </Link>
+            ) : null}
             <Link to="/" className="cp-sidebar-foot-link" onClick={closeSidebar}>
               <Icon name="arrowLeft" size={14} />
               {t('backToWebsite').replace(/^←\s*/, '')}
@@ -204,6 +211,16 @@ export default function AppLayout() {
           </>
         ) : null}
         {!isMobile && collapsed ? <CollapseToggle collapsed={collapsed} onClick={toggleCollapse} /> : null}
+        {!isMobile && collapsed && canChangePassword ? (
+          <Link
+            to="/app/change-password"
+            className="cp-btn cp-sidebar-logout w-full"
+            title={t('changePassword')}
+            aria-label={t('changePassword')}
+          >
+            <Icon name="lock" size={16} />
+          </Link>
+        ) : null}
         <button type="button" className="cp-btn cp-sidebar-logout w-full" onClick={handleLogout} title={t('logOut')} aria-label={t('logOut')}>
           <Icon name="logout" size={16} />
           {collapsed && !isMobile ? null : t('logOut')}

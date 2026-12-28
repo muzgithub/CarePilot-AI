@@ -4,6 +4,7 @@ import { Doctor, WEEKDAYS, defaultWorkingHours } from '../models/Doctor.js'
 import { DoctorPhoto } from '../models/DoctorPhoto.js'
 import { User } from '../models/User.js'
 import { cacheDelete } from '../utils/memoryCache.js'
+import { clearAuthCache } from '../middleware/auth.js'
 
 function validationError(errors) {
   const err = new Error('Validation failed')
@@ -250,6 +251,7 @@ export async function updateDoctor(id, input, actor) {
 
   Object.assign(existing, data)
   await existing.save()
+  if (existing.user_id) clearAuthCache(existing.user_id)
 
   if (existing.user_id && (data.full_name || data.email)) {
     await User.findByIdAndUpdate(existing.user_id, {
@@ -266,6 +268,7 @@ export async function deleteDoctor(id, actor) {
   const existing = await Doctor.findById(id)
   if (!existing) throw httpError('Doctor not found', 404)
   await existing.deleteOne()
+  if (existing.user_id) clearAuthCache(existing.user_id)
   await DoctorPhoto.deleteOne({ doctor_id: existing._id })
   cacheDelete('public:doctors')
 }
