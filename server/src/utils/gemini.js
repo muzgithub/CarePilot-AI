@@ -1,5 +1,6 @@
 import { env } from '../config/env.js'
 import {
+  combineSignals,
   generateGroqAssistantReply,
   generateGroqJsonWithMeta,
   generateGroqText,
@@ -27,7 +28,36 @@ function modelCandidates() {
   return [...new Set([primary, ...extras])]
 }
 
-async function callGemini(prompt, generationConfig = {}) {
+const MODEL_COOLDOWN_MS = 2 * 60 * 1000
+const modelCooldownUntil = new Map()
+const noThinkingConfig = new Set()
+let preferredModel = null
+
+function isCoolingDown(model) {
+  return (modelCooldownUntil.get(model) || 0) > Date.now()
+}
+
+function orderedModels() {
+  const all = modelCandidates()
+  const ordered = preferredModel && all.includes(preferredModel)
+    ? [preferredModel, ...all.filter((m) => m !== preferredModel)]
+    : all
+  const healthy = ordered.filter((m) => !isCoolingDown(m))
+  return healthy.length ? healthy : ordered
+}
+
+function geminiAvailable() {
+  return isGeminiConfigured() && modelCandidates().some((m) => !isCoolingDown(m))
+}
+
+function lowThinkingConfig(model) {
+  if (noThinkingConfig.has(model)) return null
+  if (/gemini-2\.5-flash/.test(model)) return { thinkingBudget: 0 }
+  if (/gemini-3|flash-latest/.test(model)) return { thinkingLevel: 'low' }
+  return null
+}
+
+async function callGemini(prompt, generationConfig = {}, { timeoutMs = 20000, signal = null, fast = false } = {}) {
   if (!isGeminiConfigured()) {
     return { ok: false, text: null, error: 'not_configured', status: 0 }
   }
@@ -35,39 +65,59 @@ async function callGemini(prompt, generationConfig = {}) {
   let lastError = 'unknown'
   let lastStatus = 0
 
-  for (const model of modelCandidates()) {
+  for (const model of orderedModels()) {
+    if (signal?.aborted) return { ok: false, text: null, error: 'aborted', status: 0 }
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(env.geminiApiKey)}`
+    const thinking = fast ? lowThinkingConfig(model) : null
+    const config = thinking ? { ...generationConfig, thinkingConfig: thinking } : generationConfig
+    const timeout = AbortSignal.timeout(timeoutMs)
     try {
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           contents: [{ parts: [{ text: prompt }] }],
-          generationConfig,
+          generationConfig: config,
         }),
+        signal: combineSignals(signal, timeout),
       })
 
       if (!res.ok) {
         const body = await res.text()
         lastStatus = res.status
         lastError = `http_${res.status}:${body.slice(0, 240)}`
+        if (thinking && res.status === 400 && /thinking/i.test(body)) {
+          noThinkingConfig.add(model)
+          return callGemini(prompt, generationConfig, { timeoutMs, signal, fast })
+        }
         console.warn(`[gemini] ${model} http_${res.status}`, body.slice(0, 300))
         // Quota / rate limit / model unavailable — try next model
-        if ([400, 404, 429, 503].includes(res.status)) continue
+        if ([400, 404, 429, 500, 503].includes(res.status)) {
+          if (res.status !== 400) modelCooldownUntil.set(model, Date.now() + MODEL_COOLDOWN_MS)
+          continue
+        }
         return { ok: false, text: null, error: lastError, status: res.status, model }
       }
 
       const decoded = await res.json()
-      const text = decoded?.candidates?.[0]?.content?.parts?.[0]?.text
+      const parts = decoded?.candidates?.[0]?.content?.parts || []
+      const text = parts
+        .filter((p) => p?.text && !p.thought)
+        .map((p) => p.text)
+        .join('')
       if (!text || !String(text).trim()) {
         lastError = 'empty_candidate'
         console.warn(`[gemini] ${model} empty_candidate`)
         continue
       }
+      preferredModel = model
+      modelCooldownUntil.delete(model)
       return { ok: true, text: String(text).trim(), error: null, status: 200, model }
     } catch (err) {
-      lastError = err?.message || String(err)
-      console.warn('[gemini] error', lastError)
+      if (signal?.aborted) return { ok: false, text: null, error: 'aborted', status: 0 }
+      lastError = timeout.aborted ? 'timeout' : err?.message || String(err)
+      modelCooldownUntil.set(model, Date.now() + MODEL_COOLDOWN_MS)
+      console.warn(`[gemini] ${model} error`, lastError)
     }
   }
 
@@ -167,46 +217,96 @@ export async function generateText(prompt, { temperature = 0.3, maxOutputTokens 
 /**
  * Chat-oriented call with status metadata (for UI source / quota messaging).
  */
+const CHAT_HEDGE_DELAY_MS = 1200
+const CHAT_BUDGET_MS = 12000
+let geminiSlowUntil = 0
+
+async function geminiChatReply(prompt, signal) {
+  const result = await callGemini(
+    prompt,
+    { temperature: 0.25, maxOutputTokens: 1536 },
+    { timeoutMs: 7000, signal, fast: true },
+  )
+  if (result.ok) return { reply: result.text, model: result.model, error: null, provider: 'gemini' }
+  return { reply: null, model: null, error: result.error || 'gemini_failed', provider: null }
+}
+
 export async function generateAssistantReply(prompt) {
-  if (isGeminiConfigured()) {
-    const textResult = await callGemini(prompt, {
-      temperature: 0.25,
-      maxOutputTokens: 4096,
-    })
-    if (textResult.ok) {
-      return { reply: textResult.text, model: textResult.model, error: null, provider: 'gemini' }
-    }
+  const useGemini = isGeminiConfigured()
+  const useGroq = isGroqConfigured()
+  if (!useGemini && !useGroq) {
+    return { reply: null, model: null, error: 'not_configured', provider: null }
+  }
 
-    const jsonResult = await callGemini(
-      `${prompt}\n\nRespond with JSON only: {"reply":"..."}`,
-      {
-        temperature: 0.2,
-        responseMimeType: 'application/json',
-        maxOutputTokens: 4096,
-      },
-    )
-    if (jsonResult.ok) {
-      try {
-        const parsed = JSON.parse(jsonResult.text)
-        if (parsed?.reply) {
-          return {
-            reply: String(parsed.reply).trim(),
-            model: jsonResult.model,
-            error: null,
-            provider: 'gemini',
-          }
-        }
-      } catch {
-        /* fall through */
+  const controller = new AbortController()
+  const budget = setTimeout(() => controller.abort(), CHAT_BUDGET_MS)
+
+  try {
+    if (!useGroq) return await geminiChatReply(prompt, controller.signal)
+    if (!useGemini) return await generateGroqAssistantReply(prompt, { signal: controller.signal })
+
+    // Race the providers: give Gemini a short head start, then let Groq compete.
+    return await new Promise((resolve) => {
+      let pending = 0
+      let settled = false
+      let groqStarted = false
+      let geminiStarted = false
+      let lastError = 'gemini_failed'
+      let hedgeTimer = null
+
+      const finish = (value) => {
+        if (settled) return
+        settled = true
+        clearTimeout(hedgeTimer)
+        resolve(value)
       }
-    }
-  }
 
-  if (isGroqConfigured()) {
-    const groq = await generateGroqAssistantReply(prompt)
-    if (groq.reply) return groq
-  }
+      const track = (promise, provider) => {
+        pending += 1
+        promise
+          .catch((err) => ({ reply: null, error: err?.message || String(err) }))
+          .then((result) => {
+            pending -= 1
+            if (settled) return
+            if (result?.reply) {
+              if (provider === 'groq' && geminiStarted) geminiSlowUntil = Date.now() + 60 * 1000
+              if (provider === 'gemini') geminiSlowUntil = 0
+              finish(result)
+              return
+            }
+            if (result?.error && result.error !== 'aborted') lastError = result.error
+            if (!groqStarted) startGroq()
+            else if (!geminiStarted) startGemini()
+            if (pending === 0) finish({ reply: null, model: null, error: lastError, provider: null })
+          })
+      }
 
-  const err = isGeminiConfigured() ? 'gemini_failed' : isGroqConfigured() ? 'groq_failed' : 'not_configured'
-  return { reply: null, model: null, error: err, provider: null }
+      const startGemini = () => {
+        if (geminiStarted) return
+        geminiStarted = true
+        track(geminiChatReply(prompt, controller.signal), 'gemini')
+      }
+      const startGroq = () => {
+        if (groqStarted) return
+        groqStarted = true
+        track(generateGroqAssistantReply(prompt, { signal: controller.signal }), 'groq')
+      }
+
+      controller.signal.addEventListener(
+        'abort',
+        () => finish({ reply: null, model: null, error: lastError === 'gemini_failed' ? 'timeout' : lastError, provider: null }),
+        { once: true },
+      )
+
+      if (!geminiAvailable() || geminiSlowUntil > Date.now()) {
+        startGroq()
+      } else {
+        startGemini()
+        hedgeTimer = setTimeout(startGroq, CHAT_HEDGE_DELAY_MS)
+      }
+    })
+  } finally {
+    clearTimeout(budget)
+    controller.abort()
+  }
 }

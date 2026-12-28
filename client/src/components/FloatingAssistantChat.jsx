@@ -69,7 +69,7 @@ export default function FloatingAssistantChat() {
     try {
       const res = await sendAssistantChat(
         message,
-        nextHistory.map((m) => ({ role: m.role, content: m.content })),
+        messages.filter((m) => m.source !== 'error').map((m) => ({ role: m.role, content: m.content })),
       )
       const reply = res?.data?.reply || 'No reply received.'
       const source = res?.data?.source || 'rules'
@@ -84,7 +84,10 @@ export default function FloatingAssistantChat() {
         },
       ])
     } catch (err) {
-      const msg = err?.response?.data?.message || err.message || 'Assistant failed'
+      const msg =
+        err?.code === 'ECONNABORTED'
+          ? 'The assistant took too long to reply. Please try again.'
+          : err?.response?.data?.message || err.message || 'Assistant failed'
       setError(msg)
       setMessages((prev) => [
         ...prev,

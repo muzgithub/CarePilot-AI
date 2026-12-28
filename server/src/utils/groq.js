@@ -87,7 +87,34 @@ export async function callGroqVision(filePath, mimeType, prompt) {
 /**
  * @returns {Promise<{ ok: boolean, text: string|null, error: string|null, status: number, model?: string }>}
  */
-export async function callGroq(prompt, { temperature = 0.2, maxOutputTokens = 2048, jsonMode = false } = {}) {
+export function combineSignals(parent, timeout) {
+  if (!parent) return timeout
+  if (typeof AbortSignal.any === 'function') return AbortSignal.any([parent, timeout])
+  const controller = new AbortController()
+  const abort = () => controller.abort()
+  if (parent.aborted || timeout.aborted) abort()
+  parent.addEventListener('abort', abort, { once: true })
+  timeout.addEventListener('abort', abort, { once: true })
+  return controller.signal
+}
+
+const groqCooldownUntil = new Map()
+const noReasoningEffort = new Set()
+let preferredGroqModel = null
+
+function orderedGroqModels() {
+  const all = modelCandidates()
+  const ordered = preferredGroqModel && all.includes(preferredGroqModel)
+    ? [preferredGroqModel, ...all.filter((m) => m !== preferredGroqModel)]
+    : all
+  const healthy = ordered.filter((m) => (groqCooldownUntil.get(m) || 0) <= Date.now())
+  return healthy.length ? healthy : ordered
+}
+
+export async function callGroq(
+  prompt,
+  { temperature = 0.2, maxOutputTokens = 2048, jsonMode = false, timeoutMs = 20000, signal = null, fast = false } = {},
+) {
   if (!isGroqConfigured()) {
     return { ok: false, text: null, error: 'not_configured', status: 0 }
   }
@@ -95,7 +122,10 @@ export async function callGroq(prompt, { temperature = 0.2, maxOutputTokens = 20
   let lastError = 'unknown'
   let lastStatus = 0
 
-  for (const model of modelCandidates()) {
+  for (const model of orderedGroqModels()) {
+    if (signal?.aborted) return { ok: false, text: null, error: 'aborted', status: 0 }
+    const lowReasoning = fast && model.includes('gpt-oss') && !noReasoningEffort.has(model)
+    const timeout = AbortSignal.timeout(timeoutMs)
     try {
       const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',
@@ -109,15 +139,24 @@ export async function callGroq(prompt, { temperature = 0.2, maxOutputTokens = 20
           temperature,
           max_tokens: maxOutputTokens,
           ...(jsonMode ? { response_format: { type: 'json_object' } } : {}),
+          ...(lowReasoning ? { reasoning_effort: 'low' } : {}),
         }),
+        signal: combineSignals(signal, timeout),
       })
 
       if (!res.ok) {
         const body = await res.text()
         lastStatus = res.status
         lastError = `http_${res.status}:${body.slice(0, 240)}`
+        if (lowReasoning && res.status === 400 && /reasoning/i.test(body)) {
+          noReasoningEffort.add(model)
+          return callGroq(prompt, { temperature, maxOutputTokens, jsonMode, timeoutMs, signal, fast })
+        }
         console.warn(`[groq] ${model} http_${res.status}`, body.slice(0, 300))
-        if ([400, 404, 429, 503].includes(res.status)) continue
+        if ([400, 404, 413, 429, 500, 503].includes(res.status)) {
+          if (res.status !== 400 && res.status !== 413) groqCooldownUntil.set(model, Date.now() + 60000)
+          continue
+        }
         return { ok: false, text: null, error: lastError, status: res.status, model }
       }
 
@@ -127,10 +166,14 @@ export async function callGroq(prompt, { temperature = 0.2, maxOutputTokens = 20
         lastError = 'empty_candidate'
         continue
       }
+      preferredGroqModel = model
+      groqCooldownUntil.delete(model)
       return { ok: true, text: String(text).trim(), error: null, status: 200, model }
     } catch (err) {
-      lastError = err?.message || String(err)
-      console.warn('[groq] error', lastError)
+      if (signal?.aborted) return { ok: false, text: null, error: 'aborted', status: 0 }
+      lastError = timeout.aborted ? 'timeout' : err?.message || String(err)
+      groqCooldownUntil.set(model, Date.now() + 60000)
+      console.warn(`[groq] ${model} error`, lastError)
     }
   }
 
@@ -190,8 +233,14 @@ export async function generateGroqText(prompt, options = {}) {
   return result.ok ? result.text : null
 }
 
-export async function generateGroqAssistantReply(prompt) {
-  const result = await callGroq(prompt, { temperature: 0.25, maxOutputTokens: 4096 })
+export async function generateGroqAssistantReply(prompt, { signal = null } = {}) {
+  const result = await callGroq(prompt, {
+    temperature: 0.25,
+    maxOutputTokens: 1536,
+    timeoutMs: 7000,
+    signal,
+    fast: true,
+  })
   if (result.ok) {
     return { reply: result.text, model: result.model, error: null, provider: 'groq' }
   }
