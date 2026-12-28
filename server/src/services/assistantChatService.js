@@ -11,6 +11,59 @@ import { PharmacyOrder } from '../models/PharmacyOrder.js'
 import { Prescription } from '../models/Prescription.js'
 import { generateAssistantReply, isGeminiConfigured, isGroqConfigured, isLlmConfigured } from '../utils/gemini.js'
 import { doctorAccessiblePatientIds } from './patientService.js'
+import { cacheGet, cacheSet } from '../utils/memoryCache.js'
+
+const PATIENT_FIELDS = 'patient_code full_name email phone'
+const DOCTOR_FIELDS = 'doctor_code full_name department specialization email'
+const RX_FIELDS = 'prescription_number status patient_id doctor_id items created_at'
+const IV_FIELDS = 'patient_id symptoms symptom_duration status created_at'
+const APPT_FIELDS = 'appointment_number status scheduled_at patient_id doctor_id'
+
+function money(value) {
+  return Math.round(Number(value || 0) * 100) / 100
+}
+
+function idOf(value) {
+  return value ? String(value) : ''
+}
+
+async function mapByIds(Model, ids, fields) {
+  const unique = [...new Set(ids.filter(Boolean).map(String))]
+  if (!unique.length) return new Map()
+  const rows = await Model.find({ _id: { $in: unique } }).select(fields).lean()
+  return new Map(rows.map((row) => [idOf(row._id), row]))
+}
+
+async function paymentLinks(rows, { withPatients = false } = {}) {
+  const [appointments, orders, patients] = await Promise.all([
+    mapByIds(Appointment, rows.map((r) => r.appointment_id), 'appointment_number'),
+    mapByIds(PharmacyOrder, rows.map((r) => r.pharmacy_order_id), 'order_number prescription_id'),
+    withPatients ? mapByIds(Patient, rows.map((r) => r.patient_id), PATIENT_FIELDS) : new Map(),
+  ])
+  const prescriptions = await mapByIds(
+    Prescription,
+    [...orders.values()].map((o) => o.prescription_id),
+    'prescription_number',
+  )
+  return (row) => {
+    const order = orders.get(idOf(row.pharmacy_order_id)) || null
+    return {
+      appointment: appointments.get(idOf(row.appointment_id)) || null,
+      order,
+      prescription: order?.prescription_id ? prescriptions.get(idOf(order.prescription_id)) || null : null,
+      patient: patients.get(idOf(row.patient_id)) || null,
+    }
+  }
+}
+
+async function activeAssignment(patientId) {
+  const assign = await Assignment.findOne({ patient_id: patientId, status: 'active' })
+    .sort({ created_at: -1 })
+    .select('doctor_id status')
+    .lean()
+  const doctor = assign ? await Doctor.findById(assign.doctor_id).select(DOCTOR_FIELDS).lean() : null
+  return { assign, doctor }
+}
 
 function httpError(message, status, errors) {
   const err = new Error(message)
@@ -69,12 +122,12 @@ function patientCodeInMessage(q) {
 
 async function resolveActorPatient(actor) {
   if (actor.role !== 'patient') return null
-  return Patient.findOne({ user_id: actor._id })
+  return Patient.findOne({ user_id: actor._id }).select(PATIENT_FIELDS).lean()
 }
 
 async function resolveActorDoctor(actor) {
   if (actor.role !== 'doctor') return null
-  return Doctor.findOne({ user_id: actor._id })
+  return Doctor.findOne({ user_id: actor._id }).select(DOCTOR_FIELDS).lean()
 }
 
 async function findPatientsByQuery(query, allowedIds = null) {
@@ -91,12 +144,12 @@ async function findPatientsByQuery(query, allowedIds = null) {
     const row = await Patient.findOne({
       ...filter,
       patient_code: new RegExp(`^${codeMatch[1]}$`, 'i'),
-    })
+    }).select(PATIENT_FIELDS).lean()
     return row ? [row] : []
   }
 
   if (mongoose.isValidObjectId(q)) {
-    const row = await Patient.findOne({ ...filter, _id: q })
+    const row = await Patient.findOne({ ...filter, _id: q }).select(PATIENT_FIELDS).lean()
     return row ? [row] : []
   }
 
@@ -114,12 +167,12 @@ async function findPatientsByQuery(query, allowedIds = null) {
       { patient_code: new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') },
       { email: new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') },
     ],
-  }).limit(5)
+  }).select(PATIENT_FIELDS).limit(5).lean()
   return rows
 }
 
 async function loadDoctorsList(limit = 40) {
-  const rows = await Doctor.find({ is_active: true }).sort({ full_name: 1 }).limit(limit)
+  const rows = await Doctor.find({ is_active: true }).select(DOCTOR_FIELDS).sort({ full_name: 1 }).limit(limit).lean()
   return rows.map((d) => ({
     doctor_code: d.doctor_code,
     full_name: d.full_name,
@@ -130,14 +183,25 @@ async function loadDoctorsList(limit = 40) {
 }
 
 async function loadPatientsDirectory(limit = 40) {
-  const rows = await Patient.find({ is_active: true }).sort({ full_name: 1 }).limit(limit)
-  const out = []
-  for (const p of rows) {
-    const assign = await Assignment.findOne({ patient_id: p._id, status: 'active' }).sort({
-      created_at: -1,
-    })
-    const doc = assign ? await Doctor.findById(assign.doctor_id) : null
-    out.push({
+  const rows = await Patient.find({ is_active: true }).select(PATIENT_FIELDS).sort({ full_name: 1 }).limit(limit).lean()
+  if (!rows.length) return []
+  const assignments = await Assignment.find({
+    patient_id: { $in: rows.map((p) => p._id) },
+    status: 'active',
+  })
+    .select('patient_id doctor_id status')
+    .sort({ created_at: -1 })
+    .lean()
+  const assignByPatient = new Map()
+  for (const a of assignments) {
+    const key = idOf(a.patient_id)
+    if (!assignByPatient.has(key)) assignByPatient.set(key, a)
+  }
+  const doctors = await mapByIds(Doctor, [...assignByPatient.values()].map((a) => a.doctor_id), DOCTOR_FIELDS)
+  return rows.map((p) => {
+    const assign = assignByPatient.get(idOf(p._id)) || null
+    const doc = assign ? doctors.get(idOf(assign.doctor_id)) || null : null
+    return {
       patient_code: p.patient_code,
       full_name: p.full_name,
       email: p.email,
@@ -146,37 +210,33 @@ async function loadPatientsDirectory(limit = 40) {
       assigned_doctor_code: doc?.doctor_code || null,
       assigned_department: doc?.department || null,
       assignment_status: assign?.status || 'unassigned',
-    })
-  }
-  return out
+    }
+  })
 }
 
 async function enrichPatientBundle(p) {
-  const assign = await Assignment.findOne({ patient_id: p._id, status: 'active' }).sort({
-    created_at: -1,
-  })
-  const doc = assign ? await Doctor.findById(assign.doctor_id) : null
-  const [rx, iv, appts, pendingPays] = await Promise.all([
-    Prescription.find({ patient_id: p._id }).sort({ created_at: -1 }).limit(5),
-    HealthInterview.find({ patient_id: p._id }).sort({ created_at: -1 }).limit(5),
-    Appointment.find({ patient_id: p._id }).sort({ scheduled_at: -1 }).limit(5),
-    Payment.find({ patient_id: p._id, status: 'pending' }).sort({ created_at: -1 }).limit(10),
+  const [{ doctor: doc }, rx, iv, appts, pendingPays] = await Promise.all([
+    activeAssignment(p._id),
+    Prescription.find({ patient_id: p._id }).select(RX_FIELDS).sort({ created_at: -1 }).limit(5).lean(),
+    HealthInterview.find({ patient_id: p._id }).select(IV_FIELDS).sort({ created_at: -1 }).limit(5).lean(),
+    Appointment.find({ patient_id: p._id }).select(APPT_FIELDS).sort({ scheduled_at: -1 }).limit(5).lean(),
+    Payment.find({ patient_id: p._id, status: 'pending' }).sort({ created_at: -1 }).limit(10).lean(),
   ])
-  const payments = []
-  for (const row of pendingPays) {
-    const order = row.pharmacy_order_id ? await PharmacyOrder.findById(row.pharmacy_order_id) : null
-    let prescription = null
-    if (order?.prescription_id) prescription = await Prescription.findById(order.prescription_id)
-    const appointment = row.appointment_id ? await Appointment.findById(row.appointment_id) : null
-    payments.push({
+  const [links, doctors] = await Promise.all([
+    paymentLinks(pendingPays),
+    mapByIds(Doctor, [...rx, ...appts].map((r) => r.doctor_id), DOCTOR_FIELDS),
+  ])
+  const payments = pendingPays.map((row) => {
+    const { prescription, appointment } = links(row)
+    return {
       payment_number: row.payment_number,
-      amount: Math.round(Number(row.amount || 0) * 100) / 100,
+      amount: money(row.amount),
       status: row.status,
       notes: row.notes,
       prescription_number: prescription?.prescription_number || null,
       appointment_number: appointment?.appointment_number || null,
-    })
-  }
+    }
+  })
   return {
     id: p._id.toString(),
     patient_code: p.patient_code,
@@ -196,18 +256,13 @@ async function enrichPatientBundle(p) {
       duration: i.symptom_duration,
       status: i.status,
     })),
-    recent_prescriptions: await hydratePrescriptions(rx),
-    recent_appointments: await Promise.all(
-      appts.map(async (a) => {
-        const d = await Doctor.findById(a.doctor_id)
-        return {
-          appointment_number: a.appointment_number,
-          status: a.status,
-          scheduled_at: a.scheduled_at,
-          doctor_name: d?.full_name || null,
-        }
-      }),
-    ),
+    recent_prescriptions: rx.map((r) => mapRx(r, p, doctors.get(idOf(r.doctor_id)) || null)),
+    recent_appointments: appts.map((a) => ({
+      appointment_number: a.appointment_number,
+      status: a.status,
+      scheduled_at: a.scheduled_at,
+      doctor_name: doctors.get(idOf(a.doctor_id))?.full_name || null,
+    })),
     pending_payments: payments,
     pending_payments_total: Math.round(payments.reduce((s, x) => s + x.amount, 0) * 100) / 100,
   }
@@ -216,18 +271,11 @@ async function enrichPatientBundle(p) {
 async function loadPaymentsForPatient(patientId, { status = null, limit = 20 } = {}) {
   const filter = { patient_id: patientId }
   if (status) filter.status = status
-  const rows = await Payment.find(filter).sort({ created_at: -1 }).limit(limit)
-  const items = []
-  for (const row of rows) {
-    const [appointment, order] = await Promise.all([
-      row.appointment_id ? Appointment.findById(row.appointment_id) : null,
-      row.pharmacy_order_id ? PharmacyOrder.findById(row.pharmacy_order_id) : null,
-    ])
-    let prescription = null
-    if (order?.prescription_id) {
-      prescription = await Prescription.findById(order.prescription_id)
-    }
-    items.push({
+  const rows = await Payment.find(filter).sort({ created_at: -1 }).limit(limit).lean()
+  const links = await paymentLinks(rows)
+  const items = rows.map((row) => {
+    const { appointment, order, prescription } = links(row)
+    return {
       payment_number: row.payment_number,
       status: row.status,
       amount: Math.round(Number(row.amount || 0) * 100) / 100,
@@ -238,8 +286,8 @@ async function loadPaymentsForPatient(patientId, { status = null, limit = 20 } =
       prescription_number: prescription?.prescription_number || null,
       paid_at: row.paid_at,
       created_at: row.created_at,
-    })
-  }
+    }
+  })
   const pending = items.filter((p) => p.status === 'pending')
   return {
     count: items.length,
@@ -257,15 +305,17 @@ async function findPrescriptionsByQuery(query, patientFilter = null) {
   const rxMatch = q.match(/\b(RX-[\w-]+)\b/i)
   if (rxMatch) {
     const row = await Prescription.findOne({ ...filter, prescription_number: new RegExp(`^${rxMatch[1]}$`, 'i') })
+      .select(RX_FIELDS)
+      .lean()
     return row ? [row] : []
   }
 
   if (mongoose.isValidObjectId(q.trim())) {
-    const row = await Prescription.findOne({ ...filter, _id: q.trim() })
+    const row = await Prescription.findOne({ ...filter, _id: q.trim() }).select(RX_FIELDS).lean()
     return row ? [row] : []
   }
 
-  return Prescription.find(filter).sort({ created_at: -1 }).limit(8)
+  return Prescription.find(filter).select(RX_FIELDS).sort({ created_at: -1 }).limit(8).lean()
 }
 
 function mapRx(row, patient = null, doctor = null) {
@@ -290,15 +340,14 @@ function mapRx(row, patient = null, doctor = null) {
 }
 
 async function hydratePrescriptions(rows) {
-  const out = []
-  for (const row of rows) {
-    const [patient, doctor] = await Promise.all([
-      Patient.findById(row.patient_id),
-      Doctor.findById(row.doctor_id),
-    ])
-    out.push(mapRx(row, patient, doctor))
-  }
-  return out
+  if (!rows.length) return []
+  const [patients, doctors] = await Promise.all([
+    mapByIds(Patient, rows.map((r) => r.patient_id), PATIENT_FIELDS),
+    mapByIds(Doctor, rows.map((r) => r.doctor_id), DOCTOR_FIELDS),
+  ])
+  return rows.map((row) =>
+    mapRx(row, patients.get(idOf(row.patient_id)) || null, doctors.get(idOf(row.doctor_id)) || null),
+  )
 }
 
 async function loadMedicinesContext(query) {
@@ -308,7 +357,11 @@ async function loadMedicinesContext(query) {
   if (nameHint && !wants(nameHint, ['list', 'all', 'available', 'quantity', 'low'])) {
     filter.name = new RegExp(nameHint.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')
   }
-  const rows = await PharmacyMedicine.find(filter).sort({ name: 1 }).limit(30)
+  const rows = await PharmacyMedicine.find(filter)
+    .select('sku name strength form stock_qty reorder_level unit_price')
+    .sort({ name: 1 })
+    .limit(30)
+    .lean()
   return {
     count: rows.length,
     low_stock: rows.filter((m) => Number(m.stock_qty) <= Number(m.reorder_level)).map((m) => ({
@@ -331,18 +384,11 @@ async function loadMedicinesContext(query) {
 }
 
 async function loadPendingPaymentsContext({ prescriptionLinkedOnly = false, limit = 20 } = {}) {
-  const rows = await Payment.find({ status: 'pending' }).sort({ created_at: -1 }).limit(limit)
+  const rows = await Payment.find({ status: 'pending' }).sort({ created_at: -1 }).limit(limit).lean()
+  const links = await paymentLinks(rows, { withPatients: true })
   const items = []
   for (const row of rows) {
-    const [patient, appointment, order] = await Promise.all([
-      Patient.findById(row.patient_id),
-      row.appointment_id ? Appointment.findById(row.appointment_id) : null,
-      row.pharmacy_order_id ? PharmacyOrder.findById(row.pharmacy_order_id) : null,
-    ])
-    let prescription = null
-    if (order?.prescription_id) {
-      prescription = await Prescription.findById(order.prescription_id)
-    }
+    const { patient, appointment, order, prescription } = links(row)
     const item = {
       payment_number: row.payment_number,
       status: row.status,
@@ -376,11 +422,11 @@ async function loadPendingPaymentsContext({ prescriptionLinkedOnly = false, limi
 }
 
 async function loadRecentSymptomForms(limit = 10) {
-  const rows = await HealthInterview.find().sort({ created_at: -1 }).limit(limit)
-  const out = []
-  for (const row of rows) {
-    const p = await Patient.findById(row.patient_id)
-    out.push({
+  const rows = await HealthInterview.find().select(IV_FIELDS).sort({ created_at: -1 }).limit(limit).lean()
+  const patients = await mapByIds(Patient, rows.map((r) => r.patient_id), PATIENT_FIELDS)
+  return rows.map((row) => {
+    const p = patients.get(idOf(row.patient_id))
+    return {
       id: row._id.toString(),
       patient_name: p?.full_name || null,
       patient_code: p?.patient_code || null,
@@ -389,122 +435,150 @@ async function loadRecentSymptomForms(limit = 10) {
       status: row.status,
       lifestyle: row.lifestyle || null,
       created_at: row.created_at,
-    })
-  }
-  return out
+    }
+  })
+}
+
+let adminSnapshotInflight = null
+
+async function loadAdminSnapshot() {
+  const cached = cacheGet('assistant:admin-snapshot')
+  if (cached) return cached
+  if (adminSnapshotInflight) return adminSnapshotInflight
+
+  adminSnapshotInflight = (async () => {
+    const [patients, doctorsCount, interviews, prescriptions, appointments, paymentsPending, doctors, patientsDirectory] =
+      await Promise.all([
+        Patient.countDocuments({ is_active: true }),
+        Doctor.countDocuments({ is_active: true }),
+        HealthInterview.countDocuments(),
+        Prescription.countDocuments(),
+        Appointment.countDocuments({ status: 'scheduled' }),
+        Payment.countDocuments({ status: 'pending' }),
+        loadDoctorsList(40),
+        loadPatientsDirectory(40),
+      ])
+    return cacheSet(
+      'assistant:admin-snapshot',
+      {
+        summary: {
+          active_patients: patients,
+          active_doctors: doctorsCount,
+          health_interviews: interviews,
+          prescriptions,
+          scheduled_appointments: appointments,
+          pending_payments: paymentsPending,
+        },
+        doctors,
+        patients_directory: patientsDirectory,
+      },
+      15000,
+    )
+  })().finally(() => {
+    adminSnapshotInflight = null
+  })
+  return adminSnapshotInflight
+}
+
+async function loadRecentAppointments(limit = 12) {
+  const rows = await Appointment.find().select(APPT_FIELDS).sort({ scheduled_at: -1 }).limit(limit).lean()
+  const [patients, doctors] = await Promise.all([
+    mapByIds(Patient, rows.map((a) => a.patient_id), PATIENT_FIELDS),
+    mapByIds(Doctor, rows.map((a) => a.doctor_id), DOCTOR_FIELDS),
+  ])
+  return rows.map((a) => {
+    const p = patients.get(idOf(a.patient_id))
+    const d = doctors.get(idOf(a.doctor_id))
+    return {
+      appointment_number: a.appointment_number,
+      status: a.status,
+      scheduled_at: a.scheduled_at,
+      patient: p?.full_name,
+      patient_code: p?.patient_code,
+      doctor: d?.full_name,
+    }
+  })
+}
+
+function mentionsName(message, name) {
+  const text = String(message || '').toLowerCase()
+  const full = String(name || '').toLowerCase().replace(/^dr\.?\s+/, '').trim()
+  if (full.length < 3) return false
+  if (text.includes(full)) return true
+  return full.split(/\s+/).some((part) => part.length >= 4 && new RegExp(`\\b${part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(text))
 }
 
 async function buildAdminContext(message) {
-  const [
-    patients,
-    doctorsCount,
-    interviews,
-    prescriptions,
-    appointments,
-    paymentsPending,
-    medicines,
-    doctors,
-    patientsDirectory,
-  ] = await Promise.all([
-    Patient.countDocuments({ is_active: true }),
-    Doctor.countDocuments({ is_active: true }),
-    HealthInterview.countDocuments(),
-    Prescription.countDocuments(),
-    Appointment.countDocuments({ status: 'scheduled' }),
-    Payment.countDocuments({ status: 'pending' }),
-    loadMedicinesContext(message),
-    loadDoctorsList(40),
-    loadPatientsDirectory(40),
-  ])
-
-  const ctx = {
-    role_scope: 'admin_full_access',
-    summary: {
-      active_patients: patients,
-      active_doctors: doctorsCount,
-      health_interviews: interviews,
-      prescriptions,
-      scheduled_appointments: appointments,
-      pending_payments: paymentsPending,
-    },
-    // Always include clinic directories so Gemini can answer name/list questions.
-    doctors,
-    patients_directory: patientsDirectory,
-  }
-
-  if (asksSymptomList(message) || wants(message, ['list recent', 'recent symptom', 'interview'])) {
-    ctx.recent_symptom_forms = await loadRecentSymptomForms(12)
-  }
-
-  // Any patient code, name, or assignment question → full patient bundle
   const code = patientCodeInMessage(message)
   const patientFocused =
     Boolean(code) ||
     asksAssignment(message) ||
     wants(message, ['patient', 'cp-', 'pat-', 'symptom', 'interview', 'who is'])
-
-  if (patientFocused) {
-    const matched = await findPatientsByQuery(message)
-    if (matched.length) {
-      ctx.matched_patients = []
-      for (const p of matched) {
-        ctx.matched_patients.push(await enrichPatientBundle(p))
-      }
-    } else if (code) {
-      ctx.matched_patients = []
-      ctx.note = `No patient found for code ${code}.`
-    }
-  }
-
+  const wantsSymptoms = asksSymptomList(message) || wants(message, ['list recent', 'recent symptom', 'interview'])
   const wantsRx =
     wants(message, ['prescription', 'prescribe', 'rx-', 'rx ']) || /\brx-\d+/i.test(message)
   const paymentFocus = asksPaymentList(message)
   const prescriptionPaymentFocus =
     paymentFocus && wants(message, ['prescription', 'rx', 'medicine', 'pharmacy'])
+  const wantsPayments = paymentFocus || wants(message, ['how many', 'overview', 'snapshot', 'summary', 'clinic'])
+  const wantsStock = wants(message, ['stock', 'medicine', 'inventory', 'available', 'quantity', 'sku', 'drug'])
+  const wantsVisits = wants(message, ['appointment', 'visit', 'schedule', 'slot'])
 
-  if (wantsRx && !prescriptionPaymentFocus) {
-    const rxRows = await findPrescriptionsByQuery(message)
-    ctx.prescriptions = await hydratePrescriptions(rxRows)
+  const [snapshot, symptoms, matched, prescriptions, payments, pharmacy, appointments] = await Promise.all([
+    loadAdminSnapshot(),
+    wantsSymptoms ? loadRecentSymptomForms(12) : null,
+    patientFocused
+      ? findPatientsByQuery(message).then((rows) => Promise.all(rows.map(enrichPatientBundle)))
+      : null,
+    wantsRx && !prescriptionPaymentFocus ? findPrescriptionsByQuery(message).then(hydratePrescriptions) : null,
+    wantsPayments
+      ? loadPendingPaymentsContext({ prescriptionLinkedOnly: prescriptionPaymentFocus, limit: 25 })
+      : null,
+    wantsStock ? loadMedicinesContext(message) : null,
+    wantsVisits ? loadRecentAppointments(12) : null,
+  ])
+
+  // Focused sections go first so they survive prompt truncation.
+  const ctx = { role_scope: 'admin_full_access', summary: snapshot.summary }
+  if (matched?.length) ctx.matched_patients = matched
+  else if (code) {
+    ctx.matched_patients = []
+    ctx.note = `No patient found for code ${code}.`
   }
+  if (prescriptions) ctx.prescriptions = prescriptions
+  if (payments) ctx.payments = payments
+  if (pharmacy) ctx.pharmacy = pharmacy
+  if (appointments) ctx.appointments = appointments
+  if (symptoms) ctx.recent_symptom_forms = symptoms
 
-  if (paymentFocus || wants(message, ['how many', 'overview', 'snapshot', 'summary', 'clinic'])) {
-    ctx.payments = await loadPendingPaymentsContext({
-      prescriptionLinkedOnly: prescriptionPaymentFocus,
-      limit: 25,
-    })
-  }
+  const focused = Boolean(prescriptions || payments || pharmacy || appointments || symptoms || matched?.length)
+  const namedDoctor = snapshot.doctors.some((d) => mentionsName(message, d.full_name))
+  const namedPatient = snapshot.patients_directory.some((p) => mentionsName(message, p.full_name))
+  const peopleQuestion = patientFocused || asksDoctorList(message) || namedDoctor || namedPatient
 
-  if (wants(message, ['stock', 'medicine', 'inventory', 'available', 'quantity', 'sku', 'drug'])) {
-    ctx.pharmacy = medicines
-  }
-
-  if (wants(message, ['appointment', 'visit', 'schedule', 'slot'])) {
-    const rows = await Appointment.find().sort({ scheduled_at: -1 }).limit(12)
-    ctx.appointments = []
-    for (const a of rows) {
-      const [p, d] = await Promise.all([Patient.findById(a.patient_id), Doctor.findById(a.doctor_id)])
-      ctx.appointments.push({
-        appointment_number: a.appointment_number,
-        status: a.status,
-        scheduled_at: a.scheduled_at,
-        patient: p?.full_name,
-        patient_code: p?.patient_code,
-        doctor: d?.full_name,
-      })
-    }
+  if (!focused || peopleQuestion) {
+    ctx.doctors = snapshot.doctors
+    ctx.patients_directory = snapshot.patients_directory
   }
 
   return ctx
 }
 
 async function buildDoctorContext(actor, message) {
-  const doctor = await resolveActorDoctor(actor)
+  const wantsStock = wants(message, ['stock', 'medicine', 'inventory', 'available', 'quantity', 'sku', 'drug'])
+  const [doctor, allowedIds, pharmacy] = await Promise.all([
+    resolveActorDoctor(actor),
+    doctorAccessiblePatientIds(actor._id),
+    wantsStock ? loadMedicinesContext(message) : null,
+  ])
   if (!doctor) {
     return { role_scope: 'doctor', error: 'No doctor profile linked to this login.' }
   }
 
-  const allowedIds = await doctorAccessiblePatientIds(actor._id)
-  const patients = await Patient.find({ _id: { $in: allowedIds } }).limit(40)
+  const [patients, matched] = await Promise.all([
+    Patient.find({ _id: { $in: allowedIds } }).select(PATIENT_FIELDS).limit(40).lean(),
+    findPatientsByQuery(message, allowedIds),
+  ])
   const ctx = {
     role_scope: 'doctor_assigned_patients_only',
     doctor: {
@@ -520,40 +594,44 @@ async function buildDoctorContext(actor, message) {
     })),
   }
 
-  const matched = await findPatientsByQuery(message, allowedIds)
   const focus = matched.length ? matched : patients.slice(0, 3)
-  ctx.patient_details = []
-  for (const p of focus) {
-    const [ivs, rxs, appts] = await Promise.all([
-      HealthInterview.find({ patient_id: p._id }).sort({ created_at: -1 }).limit(3),
-      Prescription.find({ patient_id: p._id, doctor_id: doctor._id }).sort({ created_at: -1 }).limit(5),
-      Appointment.find({ patient_id: p._id, doctor_id: doctor._id }).sort({ scheduled_at: -1 }).limit(5),
-    ])
-    ctx.patient_details.push({
-      patient_code: p.patient_code,
-      full_name: p.full_name,
-      symptoms: ivs.map((i) => ({
-        symptoms: clip(i.symptoms, 140),
-        duration: i.symptom_duration,
-        status: i.status,
-      })),
-      prescriptions: await hydratePrescriptions(rxs),
-      appointments: appts.map((a) => ({
-        appointment_number: a.appointment_number,
-        status: a.status,
-        scheduled_at: a.scheduled_at,
-      })),
-    })
-  }
+  const codeProbe = message.match(/\b(PAT-\d+|CP-\d+)\b/i)?.[1]
+  const probeOutside = matched.length === 0 && !codeProbe && wants(message, ['patient', 'for', 'about'])
+  const [details, outside] = await Promise.all([
+    Promise.all(
+      focus.map(async (p) => {
+        const [ivs, rxs, appts] = await Promise.all([
+          HealthInterview.find({ patient_id: p._id }).select(IV_FIELDS).sort({ created_at: -1 }).limit(3).lean(),
+          Prescription.find({ patient_id: p._id, doctor_id: doctor._id }).select(RX_FIELDS).sort({ created_at: -1 }).limit(5).lean(),
+          Appointment.find({ patient_id: p._id, doctor_id: doctor._id }).select(APPT_FIELDS).sort({ scheduled_at: -1 }).limit(5).lean(),
+        ])
+        return {
+          patient_code: p.patient_code,
+          full_name: p.full_name,
+          symptoms: ivs.map((i) => ({
+            symptoms: clip(i.symptoms, 140),
+            duration: i.symptom_duration,
+            status: i.status,
+          })),
+          prescriptions: rxs.map((r) => mapRx(r, p, doctor)),
+          appointments: appts.map((a) => ({
+            appointment_number: a.appointment_number,
+            status: a.status,
+            scheduled_at: a.scheduled_at,
+          })),
+        }
+      }),
+    ),
+    probeOutside ? findPatientsByQuery(message, null) : [],
+  ])
+  ctx.patient_details = details
 
   // Reject explicit other-patient probes (code or name not in assigned set)
   if (matched.length === 0) {
-    const codeProbe = message.match(/\b(PAT-\d+|CP-\d+)\b/i)?.[1]
     if (codeProbe) {
       ctx.access_denied =
         'That patient is not assigned to you. You can only view your assigned patients.'
-    } else if (wants(message, ['patient', 'for', 'about'])) {
-      const outside = await findPatientsByQuery(message, null)
+    } else if (probeOutside) {
       const outsideOnly = outside.filter(
         (p) => !allowedIds.some((id) => String(id) === String(p._id)),
       )
@@ -564,9 +642,7 @@ async function buildDoctorContext(actor, message) {
     }
   }
 
-  if (wants(message, ['stock', 'medicine', 'inventory', 'available', 'quantity', 'sku', 'drug'])) {
-    ctx.pharmacy = await loadMedicinesContext(message)
-  }
+  if (pharmacy) ctx.pharmacy = pharmacy
 
   return ctx
 }
@@ -586,29 +662,29 @@ async function buildPatientContext(actor, message) {
     }
   }
 
-  const assign = await Assignment.findOne({ patient_id: patient._id, status: 'active' }).sort({
-    created_at: -1,
-  })
-  const assignedDoctor = assign ? await Doctor.findById(assign.doctor_id) : null
-
-  let rxFilter = { patient_id: patient._id }
-  // "prescription from doctor X"
-  const doctorHint = message.match(/(?:from|by|with)\s+(?:dr\.?\s*)?([a-z][a-z\s.'-]{1,40})/i)?.[1]
-  if (doctorHint && wants(message, ['prescription', 'rx', 'medicine'])) {
-    const docs = await Doctor.find({
-      full_name: new RegExp(doctorHint.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'),
-    }).limit(3)
-    if (docs.length) {
-      rxFilter.doctor_id = { $in: docs.map((d) => d._id) }
+  const loadRxs = async () => {
+    const rxFilter = { patient_id: patient._id }
+    // "prescription from doctor X"
+    const doctorHint = message.match(/(?:from|by|with)\s+(?:dr\.?\s*)?([a-z][a-z\s.'-]{1,40})/i)?.[1]
+    if (doctorHint && wants(message, ['prescription', 'rx', 'medicine'])) {
+      const docs = await Doctor.find({
+        full_name: new RegExp(doctorHint.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'),
+      }).select('_id').limit(3).lean()
+      if (docs.length) {
+        rxFilter.doctor_id = { $in: docs.map((d) => d._id) }
+      }
     }
+    return Prescription.find(rxFilter).select(RX_FIELDS).sort({ created_at: -1 }).limit(10).lean()
   }
 
-  const [ivs, rxs, appts, myPayments] = await Promise.all([
-    HealthInterview.find({ patient_id: patient._id }).sort({ created_at: -1 }).limit(8),
-    Prescription.find(rxFilter).sort({ created_at: -1 }).limit(10),
-    Appointment.find({ patient_id: patient._id }).sort({ scheduled_at: -1 }).limit(8),
+  const [{ assign, doctor: assignedDoctor }, ivs, rxs, appts, myPayments] = await Promise.all([
+    activeAssignment(patient._id),
+    HealthInterview.find({ patient_id: patient._id }).select(IV_FIELDS).sort({ created_at: -1 }).limit(8).lean(),
+    loadRxs(),
+    Appointment.find({ patient_id: patient._id }).select(APPT_FIELDS).sort({ scheduled_at: -1 }).limit(8).lean(),
     loadPaymentsForPatient(patient._id, { limit: 25 }),
   ])
+  const doctors = await mapByIds(Doctor, [...rxs, ...appts].map((r) => r.doctor_id), DOCTOR_FIELDS)
 
   return {
     role_scope: 'patient_self_only',
@@ -634,18 +710,13 @@ async function buildPatientContext(actor, message) {
       status: i.status,
       created_at: i.created_at,
     })),
-    prescriptions: await hydratePrescriptions(rxs),
-    appointments: await Promise.all(
-      appts.map(async (a) => {
-        const d = await Doctor.findById(a.doctor_id)
-        return {
-          appointment_number: a.appointment_number,
-          status: a.status,
-          scheduled_at: a.scheduled_at,
-          doctor_name: d?.full_name || null,
-        }
-      }),
-    ),
+    prescriptions: rxs.map((r) => mapRx(r, patient, doctors.get(idOf(r.doctor_id)) || null)),
+    appointments: appts.map((a) => ({
+      appointment_number: a.appointment_number,
+      status: a.status,
+      scheduled_at: a.scheduled_at,
+      doctor_name: doctors.get(idOf(a.doctor_id))?.full_name || null,
+    })),
     // Always include own billing so Gemini can answer pending-payment questions.
     payments: myPayments,
     pending_payments_summary: {
@@ -662,13 +733,16 @@ async function buildMedicalContext(message) {
     role_scope: 'medical_pharmacy_and_prescriptions',
   }
 
-  if (wants(message, ['stock', 'medicine', 'inventory', 'available', 'quantity', 'sku', 'drug', 'list'])) {
-    ctx.pharmacy = await loadMedicinesContext(message)
-  }
+  const wantsStock = wants(message, ['stock', 'medicine', 'inventory', 'available', 'quantity', 'sku', 'drug', 'list'])
+  const wantsRx = wants(message, ['patient', 'pat-', 'prescription', 'rx', 'give', 'dispense'])
+  const [pharmacy, matched] = await Promise.all([
+    wantsStock ? loadMedicinesContext(message) : null,
+    wantsRx ? findPatientsByQuery(message) : [],
+  ])
+  if (pharmacy) ctx.pharmacy = pharmacy
 
   let patientFilter = null
-  if (wants(message, ['patient', 'pat-', 'prescription', 'rx', 'give', 'dispense'])) {
-    const matched = await findPatientsByQuery(message)
+  if (wantsRx) {
     if (matched.length === 1) {
       patientFilter = matched[0]._id
       ctx.patient = {
@@ -681,13 +755,19 @@ async function buildMedicalContext(message) {
         full_name: p.full_name,
       }))
     }
-    const rxRows = await findPrescriptionsByQuery(message, patientFilter)
-    ctx.prescriptions = await hydratePrescriptions(rxRows)
+    const [prescriptions, orders] = await Promise.all([
+      findPrescriptionsByQuery(message, patientFilter).then(hydratePrescriptions),
+      patientFilter
+        ? PharmacyOrder.find({ patient_id: patientFilter })
+            .select('order_number status total_amount')
+            .sort({ created_at: -1 })
+            .limit(5)
+            .lean()
+        : null,
+    ])
+    ctx.prescriptions = prescriptions
 
-    if (patientFilter) {
-      const orders = await PharmacyOrder.find({ patient_id: patientFilter })
-        .sort({ created_at: -1 })
-        .limit(5)
+    if (orders) {
       ctx.pharmacy_orders = orders.map((o) => ({
         order_number: o.order_number,
         status: o.status,
@@ -698,9 +778,10 @@ async function buildMedicalContext(message) {
 
   // Default helpful stock snapshot if question is vague
   if (!ctx.pharmacy && !ctx.prescriptions) {
-    ctx.pharmacy = await loadMedicinesContext(message)
-    const recentRx = await Prescription.find({ status: 'issued' }).sort({ created_at: -1 }).limit(5)
-    ctx.recent_issued_prescriptions = await hydratePrescriptions(recentRx)
+    ;[ctx.pharmacy, ctx.recent_issued_prescriptions] = await Promise.all([
+      loadMedicinesContext(message),
+      Prescription.find({ status: 'issued' }).select(RX_FIELDS).sort({ created_at: -1 }).limit(5).lean().then(hydratePrescriptions),
+    ])
   }
 
   return ctx
@@ -898,8 +979,10 @@ function rulesAnswer(actor, message, context) {
 
 function systemPromptForRole(role) {
   const common = `
-You are CarePilot Assistant — a Gemini-powered clinic care navigator chatbot.
-Never diagnose disease. Never invent patient IDs, prescriptions, payments, or stock numbers.
+You are CarePilot Assistant — a clinic care navigator chatbot.
+Never diagnose disease. Never invent patient IDs, prescriptions, payments, stock numbers, or care-journey status.
+Only state facts that appear in CONTEXT. If a requested record is missing or empty, say so plainly.
+Answer only what was asked.
 CONTEXT contains authoritative live clinic data from MongoDB.
 IMPORTANT: If CONTEXT has arrays like doctors, patients_directory, matched_patients, payments, pending_payments_summary, symptoms — you MUST use them. Never say you "don't have" names or assignments when those arrays are present.
 When listing, include every relevant row (name + code + key fields).
@@ -916,7 +999,7 @@ Product features you can explain (from live CONTEXT when present):
 - Admin Today board: pending fees, low stock, unread, waiting queue
 - Single Analytics menu (charts + overview combined)
 Always end with: ${DISCLAIMER}
-Keep answers clear. For lists, include complete rows from CONTEXT.
+Keep answers short and clear. For lists, include complete rows from CONTEXT.
 `
 
   if (role === 'admin' || role === 'navigator') {
@@ -937,7 +1020,7 @@ Role: PATIENT — ONLY this patient's own data in CONTEXT:
 - assigned_doctor, symptoms/interviews, appointments, prescriptions
 - pending_payments_summary / payments (own billing only)
 Refuse other patients and refuse pharmacy inventory/stock questions.
-If pending_payments_summary.count > 0, list those bills. If 0, say no pending payments.
+When asked about payments: if pending_payments_summary.count > 0, list those bills. If 0, say no pending payments.
 Mention journey bar, invoice PDF, symptom-grouped care report PDF, and lab upload (not Rx scan) when asked.`
   }
   if (role === 'medical') {
@@ -969,6 +1052,9 @@ function geminiFailureHint(error) {
   if (e.includes('429') || e.toLowerCase().includes('quota')) {
     return 'Gemini API quota/rate limit reached — answered from live clinic data (rules). Add billing or wait, then retry for Gemini phrasing.'
   }
+  if (e.includes('timeout')) {
+    return 'AI provider took too long — answered from live clinic data (rules).'
+  }
   if (e.includes('not_configured')) {
     return 'GEMINI_API_KEY not configured — answered from live clinic data (rules).'
   }
@@ -976,6 +1062,24 @@ function geminiFailureHint(error) {
     return `Gemini unavailable (${e.slice(0, 80)}) — answered from live clinic data (rules).`
   }
   return 'Gemini unavailable — answered from live clinic data (rules).'
+}
+
+const INTERNAL_KEYS = new Set(['id', 'patient_id', 'doctor_id'])
+
+function compactContext(context) {
+  return JSON.stringify(context, (key, value) => {
+    if (INTERNAL_KEYS.has(key)) return undefined
+    if (value === null || value === '') return undefined
+    return value
+  })
+}
+
+function plainText(text) {
+  return String(text || '')
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/^(\s*)\*\s+/gm, '$1• ')
+    .trim()
 }
 
 export async function chatWithAssistant(actor, input = {}) {
@@ -987,7 +1091,13 @@ export async function chatWithAssistant(actor, input = {}) {
     throw httpError('Validation failed', 422, { message: 'Message is too long (max 2000 characters).' })
   }
 
-  const history = Array.isArray(input.history) ? input.history.slice(-8) : []
+  const rawHistory = Array.isArray(input.history) ? input.history : []
+  const last = rawHistory[rawHistory.length - 1]
+  const priorHistory =
+    last && last.role !== 'assistant' && String(last.content || '').trim() === message
+      ? rawHistory.slice(0, -1)
+      : rawHistory
+  const history = priorHistory.slice(-4)
   const context = await buildContext(actor, message)
 
   if (context.access_denied) {
@@ -1017,7 +1127,7 @@ export async function chatWithAssistant(actor, input = {}) {
   }
 
   const historyBlock = history
-    .map((h) => `${h.role === 'assistant' ? 'Assistant' : 'User'}: ${clip(h.content, 400)}`)
+    .map((h) => `${h.role === 'assistant' ? 'Assistant' : 'User'}: ${clip(String(h.content || '').replace(DISCLAIMER, ''), 300)}`)
     .join('\n')
 
   let reply = null
@@ -1029,7 +1139,7 @@ export async function chatWithAssistant(actor, input = {}) {
     const prompt = `${systemPromptForRole(actor.role)}
 
 CONTEXT (authoritative clinic data — use these facts):
-${JSON.stringify(context).slice(0, 16000)}
+${compactContext(context).slice(0, 9000)}
 
 CHAT HISTORY:
 ${historyBlock || '(none)'}
@@ -1037,10 +1147,10 @@ ${historyBlock || '(none)'}
 USER QUESTION:
 ${message}
 
-Write the assistant reply now (plain text, not JSON).`
+Write the assistant reply now in plain text. Do not use JSON or markdown.`
     const ai = await generateAssistantReply(prompt)
     if (ai.reply) {
-      reply = ai.reply
+      reply = plainText(ai.reply)
       source = ai.provider || 'gemini'
       geminiModel = ai.model
     } else {
