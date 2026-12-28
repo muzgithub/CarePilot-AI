@@ -4,9 +4,45 @@ import { authenticate, requireRoles } from '../middleware/auth.js'
 import { cacheGet, cacheSet } from '../utils/memoryCache.js'
 import { createContactEnquiry, createGuestBooking, listContactEnquiries, listGuestBookings, updateContactEnquiry, updateGuestBooking } from '../services/publicSiteService.js'
 import { getPublicSiteContent, upsertSiteContent } from '../services/siteContentService.js'
+import { chatWithPublicAssistant } from '../services/assistantChatService.js'
 import { error, success } from '../utils/response.js'
 
 const router = Router()
+
+const CHAT_WINDOW_MS = 60 * 1000
+const CHAT_PER_IP = 10
+const CHAT_GLOBAL = 60
+const chatHits = new Map()
+let chatGlobal = { start: 0, count: 0 }
+
+function allowPublicChat(ip) {
+  const now = Date.now()
+  if (now - chatGlobal.start > CHAT_WINDOW_MS) chatGlobal = { start: now, count: 0 }
+  if (chatHits.size > 5000) {
+    for (const [key, hit] of chatHits) if (now - hit.start > CHAT_WINDOW_MS) chatHits.delete(key)
+  }
+  let hit = chatHits.get(ip)
+  if (!hit || now - hit.start > CHAT_WINDOW_MS) {
+    hit = { start: now, count: 0 }
+    chatHits.set(ip, hit)
+  }
+  if (hit.count >= CHAT_PER_IP || chatGlobal.count >= CHAT_GLOBAL) return false
+  hit.count += 1
+  chatGlobal.count += 1
+  return true
+}
+
+router.post('/assistant/chat', async (req, res, next) => {
+  if (!allowPublicChat(req.ip || 'unknown')) {
+    return error(res, 'Too many questions. Please wait a minute and try again.', 429)
+  }
+  try {
+    return success(res, await chatWithPublicAssistant(req.body || {}), 'Assistant reply ready')
+  } catch (err) {
+    if (err.status) return error(res, err.message, err.status, err.errors)
+    return next(err)
+  }
+})
 
 router.get('/site-content', async (req, res, next) => {
   try {

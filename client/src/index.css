@@ -1830,8 +1830,12 @@ a:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 0.65rem;
-  min-height: 220px;
+  min-height: min(220px, 25vh);
   background: var(--cp-bg-elevated);
+}
+
+.cp-assistant-panel > :not(.cp-assistant-body) {
+  flex-shrink: 0;
 }
 
 .cp-assistant-empty p {

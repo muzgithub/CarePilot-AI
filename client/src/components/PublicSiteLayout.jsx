@@ -7,6 +7,7 @@ import { useHospitalSiteContent } from '../hooks/useHospitalSiteContent'
 import { homePathForRole } from '../utils/roleHome'
 import CarePilotLogo from './CarePilotLogo'
 import { RunDemoButton } from './DemoTourOverlay'
+import FloatingAssistantChat from './FloatingAssistantChat'
 
 export default function PublicSiteLayout() {
   const { user, isAuthenticated, logout } = useAuth()
@@ -211,6 +212,8 @@ export default function PublicSiteLayout() {
           </div>
         </div>
       </footer>
+
+      <FloatingAssistantChat allowGuest />
     </div>
   )
 }

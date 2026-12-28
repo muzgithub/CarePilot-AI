@@ -7,26 +7,48 @@ import { useLanguage } from '../context/LanguageContext'
 const DISCLAIMER =
   'This recommendation is not a medical diagnosis. Please consult a licensed healthcare professional.'
 
+const PUBLIC_HINTS = {
+  en: [
+    'What departments and services do you offer?',
+    'Which doctors are available and what are their fees?',
+    'How do I book a visit?',
+    'What are your OPD hours and address?',
+    'What is the emergency number?',
+  ],
+  hi: ['आप कौन से विभाग और सेवाएं देते हैं?', 'कौन से डॉक्टर उपलब्ध हैं?', 'मैं अपॉइंटमेंट कैसे बुक करूं?', 'ओपीडी का समय और पता क्या है?'],
+  ta: ['என்ன துறைகள் மற்றும் சேவைகள் உள்ளன?', 'எந்த மருத்துவர்கள் உள்ளனர்?', 'சந்திப்பை எப்படி முன்பதிவு செய்வது?', 'OPD நேரம் மற்றும் முகவரி என்ன?'],
+}
+
+const PUBLIC_TEXT = {
+  en: { blurb: 'Ask about our hospital, departments, doctors, fees, timings, and how to book a visit.', placeholder: 'Ask about the hospital...' },
+  hi: { blurb: 'अस्पताल, विभाग, डॉक्टर, फीस, समय और बुकिंग के बारे में पूछें।', placeholder: 'अस्पताल के बारे में पूछें...' },
+  ta: { blurb: 'மருத்துவமனை, துறைகள், மருத்துவர்கள், கட்டணம், நேரம் மற்றும் முன்பதிவு பற்றி கேளுங்கள்.', placeholder: 'மருத்துவமனை பற்றி கேளுங்கள்...' },
+}
+
 function roleBlurb(role) {
   if (role === 'admin' || role === 'navigator') {
-    return 'Ask about today board, pending fees, low stock, visits queue, lab vs Rx upload, referrals, care reports, payments, and stock.'
+    return 'Ask about anything in CarePilot: patients, doctors, visits, payments, prescriptions, pharmacy, labs, reminders, enquiries, and analytics.'
   }
   if (role === 'doctor') {
-    return 'Ask about assigned patients - symptoms, visits, Complete→Rx, suggest another doctor, prescription scan, prior-lab ACL, and stock.'
+    return 'Ask about your patients, visits, prescriptions, payments, lab reports, referrals, reminders, and medicine stock.'
   }
   if (role === 'patient') {
-    return 'Ask about your journey (Booked→Visit→Rx→Paid), visits, reschedule, prescriptions, invoice PDF, lab uploads, and symptom-grouped care report.'
+    return 'Ask about your visits, prescriptions, payments, lab reports, reminders, medicine orders, doctors, and care journey.'
   }
   if (role === 'medical') {
-    return 'Ask about prescriptions by patient/Rx and medicine stock quantities.'
+    return 'Ask about prescriptions, stock, pharmacy orders, stock requests, payments, patients, and reminders.'
   }
   return 'Ask CarePilot about your care data.'
 }
 
-export default function FloatingAssistantChat() {
+export default function FloatingAssistantChat({ allowGuest = false }) {
   const { user, isAuthenticated } = useAuth()
-  const { t } = useLanguage()
+  const { t, lang } = useLanguage()
   const location = useLocation()
+  const signedIn = Boolean(isAuthenticated && user)
+  const isGuest = allowGuest && !signedIn
+  const publicText = PUBLIC_TEXT[lang] || PUBLIC_TEXT.en
+  const identity = signedIn ? user.id || user.email : 'guest'
   const [open, setOpen] = useState(false)
   const [hints, setHints] = useState([])
   const [input, setInput] = useState('')
@@ -34,8 +56,21 @@ export default function FloatingAssistantChat() {
   const [error, setError] = useState('')
   const [messages, setMessages] = useState([])
   const bottomRef = useRef(null)
+  const identityRef = useRef(identity)
 
   useEffect(() => {
+    if (identityRef.current === identity) return
+    identityRef.current = identity
+    setMessages([])
+    setHints([])
+    setError('')
+  }, [identity])
+
+  useEffect(() => {
+    if (isGuest) {
+      setHints(PUBLIC_HINTS[lang] || PUBLIC_HINTS.en)
+      return undefined
+    }
     if (!open || !isAuthenticated || !user?.role) return
     let active = true
     fetchAssistantHints(location.pathname)
@@ -48,15 +83,16 @@ export default function FloatingAssistantChat() {
     return () => {
       active = false
     }
-  }, [open, isAuthenticated, user?.role, location.pathname])
+  }, [open, isGuest, lang, isAuthenticated, user?.role, location.pathname])
 
   useEffect(() => {
     if (open) {
-      bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
+      const body = bottomRef.current?.parentElement
+      body?.scrollTo({ top: body.scrollHeight, behavior: 'smooth' })
     }
   }, [messages, open, busy])
 
-  if (!isAuthenticated || !user) return null
+  if (!signedIn && !isGuest) return null
 
   async function send(text) {
     const message = String(text || '').trim()
@@ -70,7 +106,9 @@ export default function FloatingAssistantChat() {
       const res = await sendAssistantChat(
         message,
         messages.filter((m) => m.source !== 'error').map((m) => ({ role: m.role, content: m.content })),
+        { pathname: location.pathname, lang, isPublic: isGuest },
       )
+      if (identityRef.current !== identity) return
       const reply = res?.data?.reply || 'No reply received.'
       const source = res?.data?.source || 'rules'
       const geminiError = res?.data?.gemini_error || null
@@ -84,6 +122,7 @@ export default function FloatingAssistantChat() {
         },
       ])
     } catch (err) {
+      if (identityRef.current !== identity) return
       const msg =
         err?.code === 'ECONNABORTED'
           ? 'The assistant took too long to reply. Please try again.'
@@ -115,7 +154,7 @@ export default function FloatingAssistantChat() {
             <div>
               <p className="cp-assistant-kicker">CarePilot AI</p>
               <h2>Assistant</h2>
-              <p className="cp-assistant-sub">{roleBlurb(user.role)}</p>
+              <p className="cp-assistant-sub">{isGuest ? publicText.blurb : roleBlurb(user.role)}</p>
             </div>
             <button
               type="button"
@@ -167,9 +206,9 @@ export default function FloatingAssistantChat() {
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask about your allowed care data..."
+              placeholder={isGuest ? publicText.placeholder : 'Ask about your allowed care data...'}
               disabled={busy}
-              maxLength={2000}
+              maxLength={isGuest ? 800 : 2000}
             />
             <button type="submit" disabled={busy || !input.trim()}>
               Send

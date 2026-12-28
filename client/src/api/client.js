@@ -812,17 +812,19 @@ export async function fetchAssistantHints(pathname) {
   return data
 }
 
-export async function sendAssistantChat(message, history = []) {
+export async function sendAssistantChat(message, history = [], { pathname, lang, isPublic = false } = {}) {
   const { data } = await api.post(
-    '/api/assistant/chat',
+    isPublic ? '/api/public/assistant/chat' : '/api/assistant/chat',
     {
       message,
+      pathname,
+      lang,
       history: history.slice(-4).map((h) => ({
         role: h.role,
         content: h.content,
       })),
     },
-    { timeout: 25000 },
+    { timeout: 30000 },
   )
   return data
 }
