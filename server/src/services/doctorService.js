@@ -1,7 +1,9 @@
 import mongoose from 'mongoose'
 import { createUser } from './authService.js'
 import { Doctor, WEEKDAYS, defaultWorkingHours } from '../models/Doctor.js'
+import { DoctorPhoto } from '../models/DoctorPhoto.js'
 import { User } from '../models/User.js'
+import { cacheDelete } from '../utils/memoryCache.js'
 
 function validationError(errors) {
   const err = new Error('Validation failed')
@@ -264,6 +266,64 @@ export async function deleteDoctor(id, actor) {
   const existing = await Doctor.findById(id)
   if (!existing) throw httpError('Doctor not found', 404)
   await existing.deleteOne()
+  await DoctorPhoto.deleteOne({ doctor_id: existing._id })
+  cacheDelete('public:doctors')
+}
+
+const MAX_PHOTO_BYTES = 1024 * 1024
+
+function detectImageType(buf) {
+  if (buf.length > 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'image/jpeg'
+  if (buf.length > 8 && buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
+    return 'image/png'
+  }
+  if (buf.length > 12 && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') {
+    return 'image/webp'
+  }
+  return null
+}
+
+async function findEditableDoctor(id, actor) {
+  if (!mongoose.isValidObjectId(id)) throw httpError('Doctor not found', 404)
+  const doctor = await Doctor.findById(id)
+  if (!doctor) throw httpError('Doctor not found', 404)
+  const isSelf = actor.role === 'doctor' && String(doctor.user_id) === String(actor._id || actor.id)
+  if (!isAdminStaff(actor) && !isSelf) throw httpError('Forbidden', 403)
+  return doctor
+}
+
+export async function saveDoctorPhoto(id, dataUrl, actor) {
+  const doctor = await findEditableDoctor(id, actor)
+  const match = /^data:image\/(?:jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl || ''))
+  if (!match) throw validationError({ photo: 'Upload a JPG, PNG or WebP image.' })
+  const data = Buffer.from(match[1], 'base64')
+  if (data.length > MAX_PHOTO_BYTES) throw validationError({ photo: 'Photo must be 1 MB or smaller.' })
+  const contentType = detectImageType(data)
+  if (!contentType) throw validationError({ photo: 'Upload a JPG, PNG or WebP image.' })
+
+  await DoctorPhoto.findOneAndUpdate(
+    { doctor_id: doctor._id },
+    { content_type: contentType, data },
+    { upsert: true, new: true, setDefaultsOnInsert: true },
+  )
+  doctor.photo_updated_at = new Date()
+  await doctor.save()
+  cacheDelete('public:doctors')
+  return doctor.toPublicJSON()
+}
+
+export async function removeDoctorPhoto(id, actor) {
+  const doctor = await findEditableDoctor(id, actor)
+  await DoctorPhoto.deleteOne({ doctor_id: doctor._id })
+  doctor.photo_updated_at = null
+  await doctor.save()
+  cacheDelete('public:doctors')
+  return doctor.toPublicJSON()
+}
+
+export async function findDoctorPhoto(id) {
+  if (!mongoose.isValidObjectId(id)) return null
+  return DoctorPhoto.findOne({ doctor_id: id })
 }
 
 export async function updateWorkingHours(id, hoursInput, actor) {

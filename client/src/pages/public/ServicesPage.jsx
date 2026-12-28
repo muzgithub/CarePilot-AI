@@ -1,3 +1,4 @@
+import Icon from '../../components/Icon'
 import { Link } from 'react-router-dom'
 import { useHospitalSiteContent } from '../../hooks/useHospitalSiteContent'
 
@@ -29,7 +30,7 @@ export default function ServicesPage() {
               <article key={dept.name} className="cp-public-dept-card cp-card p-5">
                 <div className="flex items-start justify-between gap-3">
                   <span className="text-2xl" aria-hidden="true">
-                    {dept.icon}
+                    <Icon name={dept.icon} size={22} />
                   </span>
                   <span className="cp-public-tag">{c.shared.opd}</span>
                 </div>

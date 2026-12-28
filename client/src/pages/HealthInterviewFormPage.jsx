@@ -1,3 +1,4 @@
+import Icon from '../components/Icon'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { createHealthInterview, fetchPatients, ocrPrefillInterview } from '../api/client'
@@ -262,7 +263,7 @@ export default function HealthInterviewFormPage() {
                   disabled={listening}
                   className="rounded-lg border border-teal-500/40 px-3 py-1.5 text-xs text-teal-200 hover:bg-teal-500/10 disabled:opacity-60"
                 >
-                  {listening ? 'Listening... speak now' : '🎙 Speak symptoms'}
+                  {listening ? 'Listening... speak now' : <><Icon name="mic" size={13} className="cp-inline-icon" />Speak symptoms</>}
                 </button>
                 {!canVoice && (
                   <span className="text-xs text-slate-500">Voice needs Chrome/Edge</span>

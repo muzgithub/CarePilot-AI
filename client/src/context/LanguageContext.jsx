@@ -87,7 +87,9 @@ const EN = {
   "noData": "No data yet",
   "saveDraft": "Save draft",
   "viewDetail": "View detail",
-  "backToWebsite": "← Back to hospital website"
+  "backToWebsite": "← Back to hospital website",
+  "nextStep": "Next step",
+  "dismiss": "Dismiss"
 }
 
 const HI = {
@@ -175,7 +177,9 @@ const HI = {
   "noData": "अभी कोई डेटा नहीं",
   "saveDraft": "ड्राफ्ट सेव",
   "viewDetail": "विवरण देखें",
-  "backToWebsite": "← अस्पताल वेबसाइट पर वापस"
+  "backToWebsite": "← अस्पताल वेबसाइट पर वापस",
+  "nextStep": "अगला कदम",
+  "dismiss": "बंद करें"
 }
 
 const TA = {
@@ -263,7 +267,9 @@ const TA = {
   "noData": "இன்னும் தரவு இல்லை",
   "saveDraft": "வரைவு சேமி",
   "viewDetail": "விவரம் காண்",
-  "backToWebsite": "← மருத்துவமனை தளத்திற்கு திரும்ப"
+  "backToWebsite": "← மருத்துவமனை தளத்திற்கு திரும்ப",
+  "nextStep": "அடுத்த படி",
+  "dismiss": "மூடு"
 }
 
 const DICT = { en: EN, hi: HI, ta: TA }

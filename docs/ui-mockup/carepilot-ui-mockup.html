@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="en" data-style="calm" data-mode="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CarePilot UI mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+:root {
+  --bg:#f6f8fa; --surface:#fff; --soft:#f1f5f7; --line:#e6ebef; --ink:#10202e; --muted:#5d6d7b; --faint:#8a98a5;
+  --brand:#0f8b8d; --brand2:#2563eb; --brand-soft:#e7f5f4; --on-brand:#fff;
+  --ok:#15803d; --ok-bg:#e9f7ee; --warn:#b45309; --warn-bg:#fef4e4; --bad:#c2410c; --bad-bg:#fdeee8; --info:#2563eb; --info-bg:#eaf1fe;
+  --side:#fff; --side-ink:#10202e; --side-muted:#5d6d7b; --side-active:#e7f5f4; --side-active-ink:#0f7c7e;
+  --radius:16px; --shadow:0 1px 2px rgba(16,32,46,.04),0 8px 24px rgba(16,32,46,.04);
+  --hero:linear-gradient(135deg,#0f8b8d,#1d6fb8); --sw:54px;
+}
+[data-style="glass"] {
+  --bg:#eef3fb; --surface:rgba(255,255,255,.72); --soft:rgba(255,255,255,.55); --line:rgba(37,70,140,.12);
+  --brand:#0891b2; --brand2:#6366f1; --brand-soft:rgba(8,145,178,.12);
+  --side:rgba(255,255,255,.6); --side-active:linear-gradient(135deg,#0891b2,#6366f1); --side-active-ink:#fff;
+  --radius:20px; --shadow:0 10px 40px rgba(37,70,140,.10);
+  --hero:linear-gradient(135deg,#0891b2,#6366f1);
+}
+[data-style="pro"] {
+  --bg:#f4f5f7; --surface:#fff; --soft:#f6f7f9; --line:#e4e7ec; --ink:#111827; --muted:#5b6472;
+  --brand:#1d4ed8; --brand2:#0ea5e9; --brand-soft:#eaf0fe;
+  --side:#0f1b2d; --side-ink:#e5eaf1; --side-muted:#93a1b5; --side-active:#1d4ed8; --side-active-ink:#fff;
+  --radius:10px; --shadow:0 1px 2px rgba(16,24,40,.06);
+  --hero:linear-gradient(120deg,#0f1b2d,#1e3a8a);
+}
+[data-mode="dark"] {
+  color-scheme:dark;
+  --bg:#0b1220; --surface:#121c2d; --soft:#18243a; --line:#22314a; --ink:#e8eef6; --muted:#9aa8ba; --faint:#6f7f93;
+  --brand:#2dd4bf; --brand2:#818cf8; --brand-soft:rgba(45,212,191,.12); --on-brand:#06201d;
+  --ok:#4ade80; --ok-bg:rgba(74,222,128,.12); --warn:#fbbf24; --warn-bg:rgba(251,191,36,.12); --bad:#fb923c; --bad-bg:rgba(251,146,60,.12); --info:#93c5fd; --info-bg:rgba(147,197,253,.12);
+  --side:#0f1727; --side-ink:#e8eef6; --side-muted:#9aa8ba; --side-active:rgba(45,212,191,.14); --side-active-ink:#5eead4;
+  --shadow:0 10px 30px rgba(0,0,0,.25); --hero:linear-gradient(135deg,#0f766e,#3730a3);
+}
+[data-mode="dark"][data-style="glass"] { --surface:rgba(20,30,50,.65); --soft:rgba(255,255,255,.05); --line:rgba(255,255,255,.08); --side:rgba(15,23,39,.7); --brand:#22d3ee; --hero:linear-gradient(135deg,#0e7490,#4338ca); }
+[data-style="pro"] .side { color-scheme:dark; }
+[data-style="pro"] .nav .count { background:rgba(251,191,36,.16); color:#fcd34d; }
+[data-mode="dark"][data-style="pro"] { --brand:#60a5fa; --brand-soft:rgba(96,165,250,.14); --side:#080e19; --side-active:#2563eb; --side-active-ink:#fff; --hero:linear-gradient(120deg,#111c30,#1e3a8a); }
+
+* { box-sizing:border-box; }
+body { margin:0; font-family:"Plus Jakarta Sans","Segoe UI",system-ui,sans-serif; background:var(--bg); color:var(--ink); font-size:14px; line-height:1.5; -webkit-font-smoothing:antialiased; }
+[data-style="glass"] body { background:radial-gradient(900px 500px at 10% -10%,rgba(34,211,238,.25),transparent 60%),radial-gradient(800px 500px at 100% 0%,rgba(99,102,241,.22),transparent 60%),var(--bg); background-attachment:fixed; }
+[data-style="glass"] .card, [data-style="glass"] .side, [data-style="glass"] .top { backdrop-filter:blur(16px); }
+button, input, select { font:inherit; color:inherit; }
+button { cursor:pointer; }
+svg.i { width:18px; height:18px; flex:none; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+h1,h2,h3,p { margin:0; }
+.muted { color:var(--muted); }
+.small { font-size:12px; }
+
+/* mockup switcher */
+.switcher { position:sticky; top:0; z-index:50; display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; padding:10px 18px; background:#0b1220; color:#e2e8f0; font-size:13px; }
+.switcher b { color:#fff; }
+.seg { display:inline-flex; gap:2px; padding:3px; border-radius:10px; background:rgba(255,255,255,.08); }
+.seg button { border:0; background:transparent; padding:6px 11px; border-radius:7px; color:#cbd5e1; }
+.seg button.on { background:#fff; color:#0b1220; font-weight:600; }
+.switcher .grp { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+
+.btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; border:1px solid var(--line); background:var(--surface); padding:9px 14px; border-radius:calc(var(--radius) - 6px); font-weight:600; transition:.15s; white-space:nowrap; }
+.btn:hover { border-color:var(--brand); }
+.btn.primary { background:var(--brand); border-color:var(--brand); color:var(--on-brand); }
+[data-style="glass"] .btn.primary { background:linear-gradient(135deg,var(--brand),var(--brand2)); border-color:transparent; color:#fff; }
+[data-mode="dark"][data-style="glass"] .btn.primary { background:linear-gradient(135deg,#0e7490,#4f46e5); }
+.btn.primary:hover { filter:brightness(1.06); }
+.btn.sm { padding:6px 10px; font-size:12px; }
+.iconbtn { width:38px; height:38px; display:grid; place-items:center; border-radius:12px; border:1px solid var(--line); background:var(--surface); position:relative; }
+.dot { position:absolute; top:7px; right:8px; width:8px; height:8px; border-radius:50%; background:#ef4444; border:2px solid var(--surface); }
+
+.card { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); padding:20px; }
+.card-h { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:16px; }
+.card-h h3 { font-size:15px; font-weight:700; }
+.link { color:var(--brand); font-weight:600; font-size:13px; border:0; background:none; padding:0; }
+
+.pill { display:inline-flex; align-items:center; gap:6px; padding:3px 9px; border-radius:999px; font-size:12px; font-weight:600; white-space:nowrap; }
+.pill::before { content:""; width:6px; height:6px; border-radius:50%; background:currentColor; }
+.ok { color:var(--ok); background:var(--ok-bg); } .warn { color:var(--warn); background:var(--warn-bg); }
+.bad { color:var(--bad); background:var(--bad-bg); } .info { color:var(--info); background:var(--info-bg); }
+.neutral { color:var(--muted); background:var(--soft); }
+
+.avatar { width:34px; height:34px; border-radius:50%; display:grid; place-items:center; font-weight:700; font-size:12px; background:var(--brand-soft); color:var(--brand); flex:none; }
+.who { display:flex; align-items:center; gap:10px; min-width:0; }
+.who b { display:block; font-weight:600; }
+.tile { width:40px; height:40px; border-radius:12px; display:grid; place-items:center; flex:none; }
+
+/* app shell */
+.app { display:grid; grid-template-columns:248px 1fr; min-height:calc(100vh - var(--sw)); }
+.side { background:var(--side); color:var(--side-ink); border-right:1px solid var(--line); padding:18px 14px; display:flex; flex-direction:column; gap:4px; position:sticky; top:var(--sw); height:calc(100vh - var(--sw)); overflow:auto; scrollbar-width:thin; scrollbar-color:rgba(148,163,184,.35) transparent; }
+.side > * { flex-shrink:0; }
+.logo { display:flex; align-items:center; gap:10px; padding:4px 8px 16px; font-weight:800; font-size:16px; }
+.logo i { width:34px; height:34px; border-radius:10px; background:var(--hero); display:grid; place-items:center; color:#fff; }
+.logo small { display:block; font-weight:500; font-size:11px; color:var(--side-muted); }
+.navlabel { font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--side-muted); padding:14px 10px 6px; }
+.nav { display:flex; align-items:center; gap:11px; padding:9px 10px; border-radius:10px; border:0; background:none; color:var(--side-muted); font-weight:500; text-align:left; width:100%; }
+.nav:hover { color:var(--side-ink); }
+.nav.on { background:var(--side-active); color:var(--side-active-ink); font-weight:600; }
+.nav .count { margin-left:auto; font-size:11px; font-weight:700; padding:1px 7px; border-radius:999px; background:var(--warn-bg); color:var(--warn); }
+.me { margin-top:auto; display:flex; align-items:center; gap:10px; padding:12px 8px 0; border-top:1px solid rgba(148,163,184,.2); }
+.me small { color:var(--side-muted); display:block; font-size:12px; }
+
+.main { min-width:0; }
+.top { position:sticky; top:var(--sw); z-index:20; display:flex; align-items:center; gap:12px; padding:12px 28px; background:color-mix(in srgb,var(--bg) 80%,transparent); backdrop-filter:blur(12px); border-bottom:1px solid var(--line); }
+.search { flex:1; max-width:440px; display:flex; align-items:center; gap:10px; padding:9px 12px; border-radius:12px; border:1px solid var(--line); background:var(--surface); color:var(--faint); }
+.search input { border:0; outline:0; background:none; flex:1; color:var(--ink); min-width:0; }
+kbd { font:inherit; font-weight:600; font-size:11px; border:1px solid var(--line); border-radius:6px; padding:1px 6px; color:var(--muted); }
+.top .right { margin-left:auto; display:flex; gap:8px; align-items:center; }
+.content { padding:26px 28px 110px; max-width:1320px; margin:0 auto; display:grid; grid-template-columns:minmax(0,1fr); gap:20px; }
+.pagehead { display:flex; justify-content:space-between; align-items:flex-end; gap:16px; flex-wrap:wrap; }
+.pagehead h1 { font-size:24px; font-weight:800; letter-spacing:-.02em; }
+.actions { display:flex; gap:8px; flex-wrap:wrap; }
+
+.grid { display:grid; gap:20px; }
+.k4 { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.k3 { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.split { grid-template-columns:minmax(0,1.7fr) minmax(0,1fr); }
+.kpi .row { display:flex; justify-content:space-between; align-items:flex-start; }
+.kpi .val { font-size:28px; font-weight:800; letter-spacing:-.02em; margin:12px 0 2px; font-variant-numeric:tabular-nums; }
+.trend { font-size:12px; font-weight:700; color:var(--ok); }
+.trend.down { color:var(--bad); }
+
+.nudge { display:flex; align-items:center; gap:14px; padding:14px 18px; border-radius:var(--radius); background:var(--brand-soft); border:1px solid color-mix(in srgb,var(--brand) 25%,transparent); }
+.nudge .grow { flex:1; }
+
+.list { display:grid; }
+.item { display:flex; align-items:center; gap:12px; padding:12px 0; border-top:1px solid var(--line); }
+.item:first-child { border-top:0; padding-top:0; }
+.item .grow { flex:1; min-width:0; }
+.time { width:64px; font-weight:700; font-variant-numeric:tabular-nums; font-size:13px; }
+.bar { height:6px; border-radius:99px; background:var(--soft); overflow:hidden; margin-top:6px; }
+.bar span { display:block; height:100%; border-radius:99px; background:var(--bad); }
+.chart { width:100%; height:220px; display:block; }
+.axis { display:flex; justify-content:space-between; padding:6px 3% 0; font-size:11px; color:var(--faint); }
+.legend { display:flex; gap:14px; font-size:12px; color:var(--muted); }
+.legend i { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px; }
+
+table { width:100%; border-collapse:collapse; }
+th { text-align:left; font-size:12px; font-weight:600; color:var(--muted); padding:10px 12px; background:var(--soft); }
+th:first-child { border-radius:10px 0 0 10px; } th:last-child { border-radius:0 10px 10px 0; }
+td { padding:13px 12px; border-bottom:1px solid var(--line); vertical-align:middle; }
+tr:last-child td { border-bottom:0; }
+tbody tr:hover { background:var(--soft); }
+.num { text-align:right; font-variant-numeric:tabular-nums; font-weight:700; }
+.tablewrap { overflow-x:auto; }
+.tabs { display:inline-flex; gap:2px; padding:3px; border-radius:11px; background:var(--soft); }
+.tabs button { border:0; background:none; padding:6px 12px; border-radius:8px; font-weight:600; font-size:13px; color:var(--muted); }
+.tabs button.on { background:var(--surface); color:var(--ink); box-shadow:0 1px 3px rgba(0,0,0,.08); }
+.toolbar { display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
+
+.hero { border-radius:calc(var(--radius) + 4px); background:var(--hero); color:#fff; padding:26px 28px; display:flex; justify-content:space-between; gap:20px; align-items:center; flex-wrap:wrap; position:relative; overflow:hidden; }
+.hero::after { content:""; position:absolute; right:-60px; top:-80px; width:260px; height:260px; border-radius:50%; background:rgba(255,255,255,.1); }
+.hero h2 { font-size:22px; font-weight:800; letter-spacing:-.02em; }
+.hero p { opacity:.88; margin-top:4px; }
+.hero .btn { background:#fff; color:#10202e; border-color:#fff; position:relative; z-index:1; }
+.steps { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+.step { padding:14px; border-radius:12px; background:var(--soft); }
+.step.done { background:var(--ok-bg); }
+.step.now { background:var(--brand-soft); outline:1.5px solid var(--brand); }
+.step b { display:block; margin-top:6px; }
+.quick { display:flex; gap:12px; align-items:center; padding:16px; border-radius:var(--radius); background:var(--surface); border:1px solid var(--line); text-align:left; box-shadow:var(--shadow); transition:.15s; }
+.quick:hover { transform:translateY(-2px); border-color:var(--brand); }
+
+/* public site */
+.site-bar { background:#0f1b2d; color:#cbd5e1; font-size:12px; }
+.wrap { max-width:1180px; margin:0 auto; padding:0 24px; }
+.site-bar .wrap { display:flex; justify-content:space-between; padding-top:8px; padding-bottom:8px; gap:12px; }
+.site-nav { position:sticky; top:var(--sw); z-index:20; background:color-mix(in srgb,var(--surface) 85%,transparent); backdrop-filter:blur(14px); border-bottom:1px solid var(--line); }
+.site-nav .wrap { display:flex; align-items:center; gap:28px; height:68px; }
+.site-nav .logo { padding:0; } .site-nav .logo small { color:var(--muted); }
+.site-nav nav { display:flex; gap:22px; margin:auto; font-weight:500; color:var(--muted); }
+.site-nav nav span:first-child { color:var(--brand); font-weight:700; }
+.landing { display:grid; grid-template-columns:1.1fr .9fr; gap:48px; align-items:center; padding:64px 24px; }
+.eyebrow { display:inline-flex; gap:8px; align-items:center; padding:6px 12px; border-radius:999px; background:var(--brand-soft); color:var(--brand); font-weight:700; font-size:12px; }
+.landing h1 { font-size:48px; line-height:1.08; letter-spacing:-.035em; font-weight:800; margin:18px 0; }
+.landing h1 em { font-style:normal; color:var(--brand); }
+.landing .lead { font-size:17px; color:var(--muted); max-width:520px; }
+.landing .actions { margin:28px 0; }
+.landing .btn { padding:12px 20px; }
+.stats { display:flex; gap:32px; flex-wrap:wrap; }
+.stats b { font-size:22px; display:block; font-weight:800; }
+.preview { position:relative; padding-bottom:56px; }
+.preview .float { position:absolute; left:-20px; bottom:0; padding:12px 16px; display:flex; gap:10px; align-items:center; background:var(--surface); }
+[data-style="glass"] .preview .float { background:#fff; }
+[data-mode="dark"][data-style="glass"] .preview .float { background:#16213a; }
+.section { padding:24px 24px 72px; }
+.section h2 { font-size:28px; letter-spacing:-.02em; font-weight:800; }
+.dept { transition:.15s; }
+.dept:hover { transform:translateY(-3px); }
+.dept h3 { font-size:16px; margin:14px 0 4px; }
+
+/* assistant */
+.fab { position:fixed; right:22px; bottom:22px; z-index:60; display:flex; align-items:center; gap:8px; padding:12px 18px; border:0; border-radius:999px; background:var(--hero); color:#fff; font-weight:700; box-shadow:0 12px 30px rgba(15,80,120,.35); }
+.chat { position:fixed; right:22px; bottom:84px; z-index:60; width:min(400px,calc(100vw - 24px)); height:min(600px,calc(100vh - 160px)); display:none; flex-direction:column; background:var(--surface); border:1px solid var(--line); border-radius:20px; box-shadow:0 24px 60px rgba(15,30,50,.25); overflow:hidden; backdrop-filter:blur(20px); }
+.chat.open { display:flex; }
+[data-style="glass"] .chat { background:#f5f8fd; }
+[data-mode="dark"][data-style="glass"] .chat { background:#111a2b; }
+.chat header { display:flex; align-items:center; gap:12px; padding:14px 16px; background:var(--hero); color:#fff; }
+.chat header .avatar { background:rgba(255,255,255,.18); color:#fff; }
+.chat header small { display:block; opacity:.85; font-size:12px; }
+.chat header button { margin-left:auto; border:0; background:rgba(255,255,255,.15); color:#fff; width:30px; height:30px; border-radius:50%; }
+.msgs { flex:1; overflow:auto; padding:16px; display:flex; flex-direction:column; gap:12px; background:var(--soft); }
+.msg { max-width:88%; padding:10px 13px; border-radius:14px; background:var(--surface); border:1px solid var(--line); border-bottom-left-radius:4px; }
+.msg.user { align-self:flex-end; background:var(--brand); color:var(--on-brand); border-color:var(--brand); border-radius:14px 14px 4px 14px; }
+.res { margin-top:10px; border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+.res div { display:flex; justify-content:space-between; gap:8px; padding:8px 10px; border-top:1px solid var(--line); font-size:13px; }
+.res div:first-child { border-top:0; }
+.chips { display:flex; flex-wrap:wrap; gap:6px; }
+.chips button { border:1px solid color-mix(in srgb,var(--brand) 35%,var(--line)); background:var(--surface); color:var(--brand); border-radius:999px; padding:6px 11px; font-size:12px; font-weight:600; }
+.chat form { display:flex; gap:8px; padding:12px; border-top:1px solid var(--line); }
+.chat input { flex:1; min-width:0; border:1px solid var(--line); background:var(--soft); border-radius:12px; padding:10px 12px; outline:0; }
+.chat input:focus { border-color:var(--brand); }
+.fine { font-size:11px; color:var(--faint); text-align:center; padding:0 12px 10px; }
+
+.cmd { position:fixed; inset:0; z-index:80; background:rgba(10,20,35,.45); display:none; align-items:flex-start; justify-content:center; padding-top:12vh; }
+.cmd.open { display:flex; }
+.cmd .card { width:min(560px,92vw); padding:12px; background:var(--bg); }
+.cmd input { width:100%; border:0; outline:0; background:none; padding:10px; font-size:16px; border-bottom:1px solid var(--line); margin-bottom:8px; }
+.cmd button { display:flex; gap:10px; width:100%; border:0; background:none; padding:10px; border-radius:10px; text-align:left; align-items:center; }
+.cmd button:hover, .cmd button:focus { background:var(--brand-soft); outline:0; }
+.toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#0f1b2d; color:#fff; padding:10px 16px; border-radius:12px; z-index:90; display:none; }
+.menu { display:none; }
+
+.site-foot { border-top:1px solid var(--line); background:var(--surface); color:var(--muted); font-size:13px; }
+.site-foot .wrap { display:flex; justify-content:space-between; flex-wrap:wrap; gap:12px; padding-top:22px; padding-bottom:90px; }
+@media (max-width:1100px) { .k4 { grid-template-columns:repeat(2,minmax(0,1fr)); } .split { grid-template-columns:1fr; } .landing { gap:32px; padding-top:44px; } .landing h1 { font-size:38px; } .site-nav .wrap, .site-nav nav { gap:16px; } .preview .float { left:12px; } .landing .btn { padding:11px 16px; } }
+@media (max-width:820px) {
+  .app { grid-template-columns:1fr; }
+  .side { position:fixed; left:0; top:0; height:100vh; width:260px; z-index:70; transform:translateX(-100%); transition:.2s; background:var(--side); }
+  [data-style="glass"] .side { background:var(--bg); }
+  .side.open { transform:none; box-shadow:0 0 0 100vmax rgba(10,20,35,.4); }
+  .menu { display:grid; }
+  .top, .content { padding-left:16px; padding-right:16px; }
+  .k3, .steps { grid-template-columns:1fr 1fr; }
+  .landing { grid-template-columns:1fr; }
+  .landing h1 { font-size:34px; }
+  .site-nav nav { display:none; }
+  .site-nav .actions { margin-left:auto; }
+  .switcher, .top, .site-nav { position:static; }
+  kbd, .hide-sm { display:none; }
+  .seg { flex-wrap:wrap; }
+  .nudge { flex-wrap:wrap; }
+  .nudge .grow { flex-basis:calc(100% - 60px); }
+  .chat { right:12px; bottom:80px; height:min(600px,calc(100vh - 100px)); }
+  .card { padding:16px; }
+  .time { width:44px; }
+  .hero { padding:20px; }
+}
+@media (max-width:520px) { .k4, .k3 { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></symbol>
+    <symbol id="cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+    <symbol id="card" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M6.5 15h4"/></symbol>
+    <symbol id="steth" viewBox="0 0 24 24"><path d="M5 3v6a5 5 0 0 0 10 0V3M10 14v2a5 5 0 0 0 10 0v-2"/><circle cx="20" cy="12" r="2"/></symbol>
+    <symbol id="pill" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="8" rx="4" transform="rotate(-45 12 12)"/><path d="M9.2 9.2l5.6 5.6"/></symbol>
+    <symbol id="box" viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5 9 5zM3 8v8l9 5 9-5V8M12 13v8"/></symbol>
+    <symbol id="flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3M7 15h10"/></symbol>
+    <symbol id="clip" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6"/></symbol>
+    <symbol id="bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></symbol>
+    <symbol id="chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+    <symbol id="mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="spark" viewBox="0 0 24 24"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/></symbol>
+    <symbol id="cross" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke-width="3"/></symbol>
+    <symbol id="heart" viewBox="0 0 24 24"><path d="M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11z"/></symbol>
+    <symbol id="lungs" viewBox="0 0 24 24"><path d="M12 3v9M12 9c-2-3-7-3-8 4s0 8 3 7 5-4 5-8M12 9c2-3 7-3 8 4s0 8-3 7-5-4-5-8"/></symbol>
+    <symbol id="bone" viewBox="0 0 24 24"><path d="M8 16l8-8M7 17a2.5 2.5 0 1 1-3-3 2.5 2.5 0 1 1 3 3zM17 7a2.5 2.5 0 1 1 3 3 2.5 2.5 0 1 1-3-3z"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+    <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></symbol>
+    <symbol id="route" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5"/></symbol>
+    <symbol id="send" viewBox="0 0 24 24"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></symbol>
+  </defs>
+</svg>
+
+<div class="switcher">
+  <span><b>CarePilot UI mockup</b> · sample data only</span>
+  <div class="grp">
+    <div class="seg" id="screens">
+      <button data-v="admin" class="on">Admin dashboard</button>
+      <button data-v="payments">Payments</button>
+      <button data-v="patient">Patient home</button>
+      <button data-v="site">Website</button>
+    </div>
+    <div class="seg" id="styles">
+      <button data-v="calm" class="on">Calm</button>
+      <button data-v="glass">Glass</button>
+      <button data-v="pro">Pro</button>
+    </div>
+    <div class="seg" id="modes">
+      <button data-v="light" class="on">Light</button>
+      <button data-v="dark">Dark</button>
+    </div>
+  </div>
+</div>
+
+<div id="root"></div>
+
+<section class="chat" id="chat" aria-label="Assistant">
+  <header>
+    <span class="avatar"><svg class="i"><use href="#spark"/></svg></span>
+    <div><b>CarePilot Assistant</b><small>● Online · answers from your clinic data</small></div>
+    <button id="closeChat" aria-label="Close">✕</button>
+  </header>
+  <div class="msgs" id="msgs"></div>
+  <form id="chatForm"><input id="chatInput" placeholder="Ask anything about your clinic…" autocomplete="off" /><button class="btn primary" aria-label="Send"><svg class="i"><use href="#send"/></svg></button></form>
+  <div class="fine">Guidance only, not a medical diagnosis.</div>
+</section>
+<button class="fab" id="fab"><svg class="i"><use href="#spark"/></svg>Ask AI</button>
+
+<div class="cmd" id="cmd"><div class="card"><input id="cmdInput" placeholder="Search patients, pages, actions…" /><div id="cmdList"></div></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const ic = (n) => `<svg class="i"><use href="#${n}"/></svg>`;
+const av = (name) => `<span class="avatar">${name.replace('Dr. ','').split(' ').map(s=>s[0]).slice(0,2).join('')}</span>`;
+const who = (n, s) => `<div class="who">${av(n)}<div><b>${n}</b><span class="muted small">${s}</span></div></div>`;
+const pill = (t, c) => `<span class="pill ${c}">${t}</span>`;
+const inr = (n) => '₹' + n.toLocaleString('en-IN');
+
+const payments = [
+  ['PAY-20261228-0014','Ananya Rao','PAT-0012','Doctor fee','UPI',800,'paid'],
+  ['PAY-20261228-0013','Karthik Menon','PAT-0008','Medicine fee','Cash',460,'pending'],
+  ['PAY-20261228-0012','Priya Sharma','PAT-0021','Doctor fee','Card',650,'paid'],
+  ['PAY-20261227-0009','Imran Sheikh','PAT-0004','Medicine fee','UPI',1120,'pending'],
+  ['PAY-20261227-0008','Lakshmi Iyer','PAT-0017','Doctor fee','Card',700,'failed'],
+  ['PAY-20261227-0007','Rahul Verma','PAT-0003','Doctor fee','UPI',500,'paid'],
+  ['PAY-20261226-0006','Meera Nair','PAT-0011','Medicine fee','Cash',340,'paid'],
+];
+const statusTone = { paid:'ok', pending:'warn', failed:'bad' };
+
+const visits = [
+  ['09:30','Ananya Rao','PAT-0012','Dr. Ravi Kumar','Cardiology','Completed','ok'],
+  ['10:00','Karthik Menon','PAT-0008','Dr. Meena Iyer','ENT','In visit','info'],
+  ['10:30','Priya Sharma','PAT-0021','Dr. Arjun Das','Orthopedics','Waiting','warn'],
+  ['11:00','Imran Sheikh','PAT-0004','Dr. Sana Ali','Pulmonology','Waiting','warn'],
+  ['11:30','Lakshmi Iyer','PAT-0017','Dr. Ravi Kumar','Cardiology','Upcoming','neutral'],
+];
+
+function shell(active, body, role='admin') {
+  const groups = role === 'patient' ? [
+    ['My care', [['home','Home'],['clip','Symptoms'],['cal','Visits'],['pill','Medicines'],['card','Payments']]],
+    ['More', [['route','My journey'],['flask','Lab reports'],['steth','Find a doctor'],['bell','Messages',2]]],
+  ] : [
+    ['Overview', [['home','Dashboard'],['chart','Analytics']]],
+    ['Care', [['users','Patients'],['cal','Visits',6],['steth','Doctors'],['clip','Symptom forms',3],['flask','Lab reports']]],
+    ['Operations', [['card','Payments',2],['pill','Prescriptions'],['box','Pharmacy',3],['mail','Enquiries',4]]],
+  ];
+  const me = role === 'patient' ? ['Ananya Rao','Patient'] : ['Demo Admin','Administrator'];
+  return `<div class="app">
+    <aside class="side" id="side">
+      <div class="logo"><i>${ic('cross')}</i><div>CarePilot<small>${role==='patient'?'Patient portal':'Hospital ERP'}</small></div></div>
+      ${groups.map(([g, items]) => `<div class="navlabel">${g}</div>` + items.map(([i,l,c]) =>
+        `<button class="nav ${l===active?'on':''}" data-nav="${l}">${ic(i)}${l}${c?`<span class="count">${c}</span>`:''}</button>`).join('')).join('')}
+      <div class="me">${av(me[0])}<div><b>${me[0]}</b><small>${me[1]}</small></div></div>
+    </aside>
+    <div class="main">
+      <div class="top">
+        <button class="iconbtn menu" id="menuBtn" aria-label="Menu">${ic('menu')}</button>
+        <label class="search" id="openCmd">${ic('search')}<input readonly aria-label="Search" placeholder="${role==='patient'?'Search your visits, medicines…':'Search patients, visits, payments…'}" /><kbd>Ctrl K</kbd></label>
+        <div class="right">
+          <button class="btn hide-sm" data-toast="Language menu">English</button>
+          <button class="iconbtn" aria-label="Notifications" data-toast="2 unread notifications">${ic('bell')}<span class="dot"></span></button>
+        </div>
+      </div>
+      <main class="content">${body}</main>
+    </div>
+  </div>`;
+}
+
+function chart() {
+  const a = [18,24,21,30,27,35,32,38,34,41,39,46,43,50];
+  const b = [12,15,14,19,18,22,20,25,23,27,26,30,29,33];
+  const W=640,H=220,P=24;
+  const pts = (d) => d.map((v,i)=>[P+i*(W-2*P)/(d.length-1), H-P-(v/55)*(H-2*P)]);
+  const path = (p) => p.map((q,i)=>(i?'L':'M')+q[0].toFixed(1)+' '+q[1].toFixed(1)).join(' ');
+  const pa=pts(a), pb=pts(b);
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+    <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--brand)" stop-opacity=".25"/><stop offset="1" stop-color="var(--brand)" stop-opacity="0"/></linearGradient></defs>
+    ${[0,1,2,3].map(i=>`<line x1="${P}" x2="${W-P}" y1="${P+i*(H-2*P)/3}" y2="${P+i*(H-2*P)/3}" stroke="var(--line)"/>`).join('')}
+    <path d="${path(pa)} L${W-P} ${H-P} L${P} ${H-P}Z" fill="url(#g)"/>
+    <path d="${path(pa)}" fill="none" stroke="var(--brand)" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
+    <path d="${path(pb)}" fill="none" stroke="var(--brand2)" stroke-width="2" stroke-dasharray="5 5" vector-effect="non-scaling-stroke"/>
+  </svg><div class="axis"><span>15 Dec</span><span>19 Dec</span><span>24 Dec</span><span>28 Dec</span></div>`;
+}
+
+const kpi = (icon, tone, label, val, trend, down) => `<div class="card kpi">
+  <div class="row"><span class="muted">${label}</span><span class="tile ${tone}">${ic(icon)}</span></div>
+  <div class="val">${val}</div><span class="trend ${down?'down':''}">${trend}</span> <span class="muted small">vs last week</span></div>`;
+
+function admin() {
+  return shell('Dashboard', `
+    <div class="pagehead"><div><h1>Good morning, Admin</h1><p class="muted">Monday, 28 December · Here is what needs your attention today.</p></div>
+      <div class="actions"><button class="btn" data-toast="Report exported">${ic('down')}Export</button><button class="btn primary" data-toast="New visit form">${ic('plus')}New visit</button></div></div>
+    <div class="nudge"><span class="tile" style="background:var(--surface);color:var(--brand)">${ic('spark')}</span>
+      <div class="grow"><b>3 symptom forms need a doctor</b><p class="muted">AI has suggested departments for each. Review and assign in one step.</p></div>
+      <button class="btn primary sm" data-toast="Opening symptom forms">Review now</button></div>
+    <div class="grid k4">
+      ${kpi('cal','info','Visits today','24','+12%')}
+      ${kpi('card','ok','Collected today','₹18,450','+8%')}
+      ${kpi('clock','warn','Pending fees','₹1,580','+3%',true)}
+      ${kpi('users','neutral','Active patients','312','+5%')}
+    </div>
+    <div class="grid split">
+      <div class="card"><div class="card-h"><div><h3>Visits and revenue</h3><p class="muted small">Last 14 days</p></div>
+        <div class="legend"><span><i style="background:var(--brand)"></i>Visits</span><span><i style="background:var(--brand2)"></i>Revenue</span></div></div>${chart()}</div>
+      <div class="card"><div class="card-h"><h3>Needs attention</h3></div><div class="list">
+        ${[['box','bad','3 medicines low on stock','Pharmacy'],['mail','info','4 new enquiries','Website'],['cal','warn','2 guest bookings to confirm','Front desk'],['pill','ok','5 prescriptions ready to give','Pharmacy']]
+          .map(([i,t,a,b])=>`<div class="item"><span class="tile ${t}">${ic(i)}</span><div class="grow"><b>${a}</b><div class="muted small">${b}</div></div><button class="link" data-toast="${a}">Open</button></div>`).join('')}
+      </div></div>
+    </div>
+    <div class="grid split">
+      <div class="card"><div class="card-h"><h3>Today's queue</h3><button class="link" data-toast="Opening visits">View calendar</button></div><div class="list">
+        ${visits.map(v=>`<div class="item"><span class="time">${v[0]}</span><div class="grow">${who(v[1], v[2]+' · '+v[4])}</div><span class="muted hide-sm">${v[3]}</span>${pill(v[5],v[6])}</div>`).join('')}
+      </div></div>
+      <div class="card"><div class="card-h"><h3>Low stock</h3><button class="link" data-toast="Restock request created">Restock all</button></div><div class="list">
+        ${[['Ibuprofen 400 mg',5,20],['Omeprazole 20 mg',8,15],['Amoxicillin 500 mg',6,25]].map(([n,s,r])=>
+          `<div class="item"><div class="grow"><div style="display:flex;justify-content:space-between"><b>${n}</b><span class="muted small">${s} / ${r}</span></div><div class="bar"><span style="width:${s/r*100}%"></span></div></div></div>`).join('')}
+      </div></div>
+    </div>`);
+}
+
+let payFilter = 'all', payQuery = '';
+function payRows() {
+  const rows = payments.filter(p => (payFilter==='all'||p[6]===payFilter) && (p[1]+p[2]+p[0]).toLowerCase().includes(payQuery.toLowerCase()));
+  if (!rows.length) return `<tr><td colspan="6" class="muted" style="text-align:center;padding:32px">No payments match this filter.</td></tr>`;
+  return rows.map(p=>`<tr><td>${who(p[1],p[2])}</td><td><b style="font-weight:600">${p[3]}</b><div class="muted small">${p[0]}</div></td><td>${p[4]}</td>
+    <td>${pill(p[6][0].toUpperCase()+p[6].slice(1), statusTone[p[6]])}</td><td class="num">${inr(p[5])}</td>
+    <td class="num"><button class="btn sm" data-toast="${p[6]==='paid'?'Invoice downloaded':'Collecting '+inr(p[5])}">${p[6]==='paid'?'Invoice':'Collect'}</button></td></tr>`).join('');
+}
+function paymentsPage() {
+  const sum = (s) => payments.filter(p=>p[6]===s).reduce((a,p)=>a+p[5],0);
+  return shell('Payments', `
+    <div class="pagehead"><div><h1>Payments</h1><p class="muted">Doctor fees and medicine fees across the clinic.</p></div>
+      <div class="actions"><button class="btn" data-toast="CSV exported">${ic('down')}Export</button><button class="btn primary" data-toast="Collect payment">${ic('plus')}Collect payment</button></div></div>
+    <div class="grid k3">
+      ${[['ok','Collected','paid','check'],['warn','Pending','pending','clock'],['bad','Failed','failed','card']].map(([t,l,s,i])=>
+        `<div class="card kpi"><div class="row"><span class="muted">${l}</span><span class="tile ${t}">${ic(i)}</span></div><div class="val">${inr(sum(s))}</div><span class="muted small">${(n=>n+(n===1?' payment':' payments'))(payments.filter(p=>p[6]===s).length)}</span></div>`).join('')}
+    </div>
+    <div class="card">
+      <div class="toolbar"><div class="tabs" id="payTabs">${['all','pending','paid','failed'].map(s=>`<button data-f="${s}" class="${payFilter===s?'on':''}">${s[0].toUpperCase()+s.slice(1)}</button>`).join('')}</div>
+        <label class="search" style="max-width:280px">${ic('search')}<input id="paySearch" value="${payQuery}" placeholder="Search patient or code" /></label></div>
+      <div class="tablewrap"><table><thead><tr><th>Patient</th><th>Bill</th><th>Method</th><th>Status</th><th class="num">Amount</th><th></th></tr></thead><tbody id="payBody">${payRows()}</tbody></table></div>
+    </div>`);
+}
+
+function patient() {
+  return shell('Home', `
+    <div class="hero"><div><h2>Hi Ananya, your next visit is tomorrow</h2><p>Dr. Ravi Kumar · Cardiology · 10:30 AM</p></div><button class="btn" data-toast="Opening visit">View visit</button></div>
+    <div class="card"><div class="card-h"><h3>Your care journey</h3><span class="muted small">2 of 4 steps done</span></div>
+      <div class="steps">${[['Booked','done','check'],['Visit','done','check'],['Prescription','now','pill'],['Payment','','card']].map(([l,c,i])=>
+        `<div class="step ${c}">${ic(i)}<b>${l}</b><span class="muted small">${c==='done'?'Done':c==='now'?'In progress':'Next'}</span></div>`).join('')}</div></div>
+    <div class="grid k4">
+      ${[['clip','info','Tell symptoms','Get matched to a doctor'],['cal','ok','Book a visit','Pick a time that suits you'],['flask','warn','Upload lab report','PDF or photo'],['card','neutral','Pay bills','₹460 due']]
+        .map(([i,t,a,b])=>`<button class="quick" data-toast="${a}"><span class="tile ${t}">${ic(i)}</span><span><b>${a}</b><br><span class="muted small">${b}</span></span></button>`).join('')}
+    </div>
+    <div class="grid split">
+      <div class="card"><div class="card-h"><h3>Today's medicines</h3><button class="link" data-toast="Opening medicines">All</button></div><div class="list">
+        ${[['08:00','Amlodipine 5 mg','After breakfast',true],['14:00','Vitamin D3','After lunch',false],['21:00','Atorvastatin 10 mg','Before bed',false]].map(([t,n,s,d])=>
+          `<div class="item"><span class="time">${t}</span><div class="grow"><b>${n}</b><div class="muted small">${s}</div></div>${d?pill('Taken','ok'):`<button class="btn sm" data-take>Mark taken</button>`}</div>`).join('')}
+      </div></div>
+      <div class="card"><div class="card-h"><h3>Your doctor</h3></div>${who('Dr. Ravi Kumar','Cardiology · 12 years experience')}
+        <p class="muted" style="margin:14px 0">Available Monday to Friday, 9 AM – 5 PM.</p><button class="btn" style="width:100%" data-toast="Opening messages">Send a message</button></div>
+    </div>`, 'patient');
+}
+
+function site() {
+  return `<div class="site-bar"><div class="wrap"><span><b style="color:#fff">Emergency 24/7:</b> 108 · +91 44 4000 9999</span><span class="hide-sm">OPD Mon–Sat 8 AM – 8 PM · Sun 9 AM – 2 PM</span></div></div>
+  <header class="site-nav"><div class="wrap"><div class="logo"><i>${ic('cross')}</i><div>CarePilot<small>Medical Center</small></div></div>
+    <nav><span>Home</span><span>About</span><span>Services</span><span>Doctors</span><span>Contact</span></nav>
+    <div class="actions"><button class="btn hide-sm" data-toast="Sign in">Sign in</button><button class="btn primary" data-toast="Book a visit">Book a visit</button></div></div></header>
+  <section class="wrap landing">
+    <div><span class="eyebrow">${ic('spark')}AI-guided hospital care</span>
+      <h1>From first symptom to <em>full recovery</em></h1>
+      <p class="lead">Share how you feel, get matched with the right specialist, and manage visits, medicines and payments in one place.</p>
+      <div class="actions"><button class="btn primary" data-toast="Starting symptom check">Start symptom check</button><button class="btn" data-toast="Opening doctors">Find a doctor</button></div>
+      <div class="stats">${[['24/7','Emergency care'],['50+','Specialists'],['12','Departments'],['98%','Satisfaction']].map(([a,b])=>`<div><b>${a}</b><span class="muted small">${b}</span></div>`).join('')}</div></div>
+    <div class="preview"><div class="card"><div class="card-h"><h3>Available today</h3>${pill('Open','ok')}</div><div class="list">
+      ${[['Dr. Ravi Kumar','Cardiology','11:30 AM'],['Dr. Sana Ali','Pulmonology','12:00 PM'],['Dr. Meena Iyer','ENT','2:30 PM']].map(([n,d,t])=>
+        `<div class="item"><div class="grow">${who(n,d)}</div><button class="btn sm" data-toast="Booking ${n} at ${t}">${t}</button></div>`).join('')}</div></div>
+      <div class="card float"><span class="tile ok">${ic('check')}</span><div><b>Visit confirmed</b><div class="muted small">Reminder sent by SMS</div></div></div></div>
+  </section>
+  <section class="wrap section"><span class="eyebrow">Departments</span><h2 style="margin:12px 0 24px">Specialist care under one roof</h2>
+    <div class="grid k3">${[['heart','bad','Cardiology','Heart health, blood pressure and screening.'],['lungs','info','Pulmonology','Asthma, cough and breathing care.'],['bone','warn','Orthopedics','Joint pain, fractures and mobility.'],['steth','ok','General Medicine','Fever, diabetes and primary care.'],['flask','info','Diagnostics','Lab reports uploaded and reviewed online.'],['pill','neutral','Pharmacy','E-prescriptions ready for pickup.']]
+      .map(([i,t,n,d])=>`<div class="card dept"><span class="tile ${t}">${ic(i)}</span><h3>${n}</h3><p class="muted">${d}</p></div>`).join('')}</div></section>
+  <footer class="site-foot"><div class="wrap"><span>© 2026 CarePilot Medical Center</span><span>AI guidance supports your doctor and does not replace a diagnosis.</span></div></footer>`;
+}
+
+const screens = { admin, payments: paymentsPage, patient, site };
+let current = 'admin';
+const root = document.getElementById('root');
+function render(name) {
+  current = name; root.innerHTML = screens[name]();
+  document.querySelectorAll('#screens button').forEach(b=>b.classList.toggle('on', b.dataset.v===name));
+  resetChat(); window.scrollTo(0,0);
+}
+function seg(id, fn) { document.getElementById(id).addEventListener('click', e => { const b=e.target.closest('button'); if(!b) return;
+  document.querySelectorAll('#'+id+' button').forEach(x=>x.classList.toggle('on',x===b)); fn(b.dataset.v); }); }
+seg('screens', render);
+seg('styles', v => document.documentElement.dataset.style = v);
+seg('modes', v => document.documentElement.dataset.mode = v);
+
+let tt; function toast(t) { const el=document.getElementById('toast'); el.textContent=t; el.style.display='block'; clearTimeout(tt); tt=setTimeout(()=>el.style.display='none',1800); }
+root.addEventListener('click', e => {
+  const t = e.target;
+  const nav = t.closest('[data-nav]');
+  if (nav) { const n = nav.dataset.nav; if (n==='Payments' && current!=='patient') return render('payments'); if (n==='Dashboard') return render('admin'); if (n!=='Home') toast(n + ' page'); document.getElementById('side').classList.remove('open'); }
+  const side = document.getElementById('side');
+  if (t.closest('#menuBtn')) side.classList.toggle('open');
+  else if (side && !t.closest('#side')) side.classList.remove('open');
+  if (t.closest('#openCmd')) openCmd();
+  const f = t.closest('[data-f]');
+  if (f) { payFilter=f.dataset.f; document.querySelectorAll('#payTabs button').forEach(b=>b.classList.toggle('on',b===f)); document.getElementById('payBody').innerHTML=payRows(); }
+  const tk = t.closest('[data-take]'); if (tk) tk.outerHTML = pill('Taken','ok');
+  const ts = t.closest('[data-toast]'); if (ts) toast(ts.dataset.toast);
+});
+root.addEventListener('input', e => { if (e.target.id==='paySearch') { payQuery=e.target.value; document.getElementById('payBody').innerHTML=payRows(); } });
+
+/* command palette */
+const cmd = document.getElementById('cmd'), cmdInput = document.getElementById('cmdInput'), cmdList = document.getElementById('cmdList');
+const cmds = [['home','Go to Dashboard','admin'],['card','Go to Payments','payments'],['users','Ananya Rao · PAT-0012'],['users','Karthik Menon · PAT-0008'],['plus','Create new visit'],['spark','Ask CarePilot AI','chat']];
+const pcmds = [['home','Go to Home','patient'],['cal','Book a visit'],['pill','My medicines'],['card','Pay bills'],['spark','Ask CarePilot AI','chat']];
+function drawCmd() { const q=cmdInput.value.toLowerCase(); cmdList.innerHTML = (current==='patient'?pcmds:cmds).filter(c=>c[1].toLowerCase().includes(q)).map(c=>`<button data-c="${c[2]||''}" data-l="${c[1]}">${ic(c[0])}${c[1]}</button>`).join('') || '<p class="muted" style="padding:10px">No results</p>'; }
+function openCmd() { cmdInput.placeholder = current==='patient' ? 'Search your care…' : 'Search patients, pages, actions…'; cmd.classList.add('open'); cmdInput.value=''; drawCmd(); cmdInput.focus(); }
+cmdInput.addEventListener('input', drawCmd);
+cmd.addEventListener('click', e => { const b=e.target.closest('[data-c]'); if (b) { cmd.classList.remove('open'); if (b.dataset.c==='chat') openChat(); else if (b.dataset.c) render(b.dataset.c); else toast(b.dataset.l); } else if (e.target===cmd) cmd.classList.remove('open'); });
+document.addEventListener('keydown', e => { if ((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&current!=='site') { e.preventDefault(); openCmd(); } if (e.key==='Escape') { cmd.classList.remove('open'); chat.classList.remove('open'); document.getElementById('side')?.classList.remove('open'); } });
+
+/* assistant */
+const chat=document.getElementById('chat'), msgs=document.getElementById('msgs'), chatInput=document.getElementById('chatInput');
+const answers = {
+  admin: {
+    'Show paid payments': ['4 payments were paid, totalling ₹2,290.', payments.filter(p=>p[6]==='paid').map(p=>[p[1],inr(p[5])])],
+    'Which medicines are low?': ['3 medicines are below their reorder level.', [['Ibuprofen 400 mg','5 left'],['Omeprazole 20 mg','8 left'],['Amoxicillin 500 mg','6 left']]],
+    'Who is waiting now?': ['2 patients are waiting.', [['Priya Sharma','10:30'],['Imran Sheikh','11:00']]],
+  },
+  patient: {
+    'When is my next visit?': ['Your next visit is tomorrow.', [['Dr. Ravi Kumar','10:30 AM'],['Department','Cardiology']]],
+    'What do I owe?': ['You have one pending bill.', [['Medicine fee','₹460']]],
+  },
+  site: {
+    'How do I book a visit?': ['You can book online in under a minute, even without an account.', [['Book a visit','/book'],['Create account','/register']]],
+    'Which doctors are available?': ['These doctors have openings today.', [['Dr. Ravi Kumar','₹800'],['Dr. Sana Ali','₹700'],['Dr. Meena Iyer','₹600']]],
+    'OPD hours': ['Our outpatient department is open every day.', [['Mon – Sat','8 AM – 8 PM'],['Sunday','9 AM – 2 PM']]],
+  },
+};
+const bank = () => answers[current==='site'?'site':current==='patient'?'patient':'admin'];
+function addMsg(html, user) { const d=document.createElement('div'); d.className='msg'+(user?' user':''); if(user) d.textContent=html; else d.innerHTML=html; msgs.appendChild(d); msgs.scrollTop=msgs.scrollHeight; return d; }
+function resetChat() {
+  msgs.innerHTML='';
+  document.querySelector('.chat header small').textContent = current==='site' ? '● Online · hospital information' : '● Online · answers from your clinic data';
+  chatInput.placeholder = current==='site' ? 'Ask about doctors, timings, booking…' : current==='patient' ? 'Ask about your care…' : 'Ask anything about your clinic…';
+  addMsg(current==='site' ? 'Hello! I can help you find a doctor, check timings or book a visit.' : 'Hi! Ask me about anything in your CarePilot account.');
+  const c=document.createElement('div'); c.className='chips'; c.innerHTML=Object.keys(bank()).map(q=>`<button>${q}</button>`).join(''); msgs.appendChild(c);
+}
+function ask(q) {
+  msgs.querySelector('.chips')?.remove(); addMsg(q,true);
+  const w=addMsg('<span class="muted">Thinking…</span>');
+  setTimeout(()=>{ const a=bank()[q] || ['This is a design preview. In the real app I answer from live clinic data.', []];
+    w.innerHTML = a[0] + (a[1].length ? `<div class="res">${a[1].map(([x,y])=>`<div><span>${x}</span><b>${y}</b></div>`).join('')}</div>` : '');
+    msgs.scrollTop=msgs.scrollHeight; }, 500);
+}
+function openChat() { chat.classList.add('open'); chatInput.focus(); }
+document.getElementById('fab').onclick = () => chat.classList.contains('open') ? chat.classList.remove('open') : openChat();
+document.getElementById('closeChat').onclick = () => chat.classList.remove('open');
+msgs.addEventListener('click', e => { if (e.target.closest('.chips button')) ask(e.target.textContent); });
+document.getElementById('chatForm').onsubmit = e => { e.preventDefault(); const q=chatInput.value.trim(); if(q){ chatInput.value=''; ask(q);} };
+
+const sw=document.querySelector('.switcher');
+new ResizeObserver(()=>document.documentElement.style.setProperty('--sw', sw.offsetHeight+'px')).observe(sw);
+render('admin');
+</script>
+</body>
+</html>

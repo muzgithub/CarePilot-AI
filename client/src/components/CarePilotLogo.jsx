@@ -1,8 +1,9 @@
+import { useId } from 'react'
 import { Link } from 'react-router-dom'
 
 /** CarePilot brand mark - cross + navigation dot (care + pilot). */
 export function LogoMark({ size = 40, className = '' }) {
-  const id = `cp-logo-grad-${size}`
+  const id = `cp-logo-grad-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
   return (
     <svg
       width={size}
@@ -15,15 +16,14 @@ export function LogoMark({ size = 40, className = '' }) {
     >
       <defs>
         <linearGradient id={id} x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
-          <stop stopColor="var(--cp-accent)" />
-          <stop offset="1" stopColor="var(--cp-accent-2, #6366f1)" />
+          <stop stopColor="#0891b2" />
+          <stop offset="1" stopColor="#6366f1" />
         </linearGradient>
       </defs>
-      <rect x="2" y="2" width="60" height="60" rx="16" fill={`url(#${id})`} opacity="0.18" />
-      <rect x="2" y="2" width="60" height="60" rx="16" stroke={`url(#${id})`} strokeWidth="2" opacity="0.45" />
-      <path d="M32 16v32M20 28h24" stroke={`url(#${id})`} strokeWidth="4.5" strokeLinecap="round" />
-      <path d="M42 36l10 10" stroke="var(--cp-accent)" strokeWidth="3" strokeLinecap="round" />
-      <circle cx="44" cy="38" r="3.5" fill="var(--cp-accent-2, #818cf8)" />
+      <rect x="2" y="2" width="60" height="60" rx="18" fill={`url(#${id})`} />
+      <path d="M30 16v32M18 28h24" stroke="#ffffff" strokeWidth="5.5" strokeLinecap="round" />
+      <path d="M41 37l9 9" stroke="#ffffff" strokeWidth="3.5" strokeLinecap="round" opacity="0.85" />
+      <circle cx="43" cy="39" r="3.5" fill="#ffffff" />
     </svg>
   )
 }

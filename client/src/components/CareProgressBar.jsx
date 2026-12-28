@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { fetchCareProgress, fetchNextStep } from '../api/client'
 import { useLanguage } from '../context/LanguageContext'
+import Icon from './Icon'
+
+const STEP_ICONS = { booked: 'calendar', visit: 'stethoscope', rx: 'pill', paid: 'card' }
 
 const FALLBACK_STEPS = [
   { key: 'booked', label: 'Booked', done: false },
@@ -38,66 +41,46 @@ export default function CareProgressBar({ patientId, className = '', compact = f
     rx: t('rx'),
     paid: t('paid'),
   }
+  const currentIndex = steps.findIndex((step) => !step.done)
 
   return (
-    <section
-      className={`rounded-2xl border border-[var(--cp-border)] bg-[var(--cp-bg-elevated)] p-4 ${className}`}
-      aria-label={t('journeyProgress')}
-    >
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <p className="text-sm font-semibold" style={{ color: 'var(--cp-text)' }}>
-          {t('journeyProgress')}
-        </p>
-        <p className="text-xs" style={{ color: 'var(--cp-muted)' }}>
-          {progress?.percent ?? 0}%
-        </p>
+    <section className={`cp-journey ${compact ? 'is-compact' : ''} ${className}`.trim()} aria-label={t('journeyProgress')}>
+      <div className="cp-journey-head">
+        <p className="cp-journey-title">{t('journeyProgress')}</p>
+        <p className="cp-journey-percent">{progress?.percent ?? 0}%</p>
       </div>
-      <div className="flex items-center gap-1 sm:gap-2">
-        {steps.map((step, i) => (
-          <div key={step.key} className="flex min-w-0 flex-1 items-center gap-1 sm:gap-2">
-            <div className="flex min-w-0 flex-1 flex-col items-center gap-1">
-              <div
-                className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold ${
-                  step.done
-                    ? 'bg-[var(--cp-accent)] text-[var(--cp-accent-ink)]'
-                    : 'bg-[var(--cp-bg-soft)] text-[var(--cp-muted)]'
-                }`}
-              >
-                {step.done ? '✓' : i + 1}
-              </div>
-              {!compact && (
-                <span className="truncate text-[10px] sm:text-xs" style={{ color: 'var(--cp-muted)' }}>
-                  {labelMap[step.key] || step.label}
-                </span>
-              )}
-            </div>
-            {i < steps.length - 1 && (
-              <div
-                className="mb-4 h-1 flex-1 rounded-full sm:mb-5"
-                style={{
-                  background: step.done ? 'var(--cp-accent)' : 'var(--cp-border)',
-                  minWidth: '0.5rem',
-                }}
-              />
-            )}
-          </div>
-        ))}
+      <div className="cp-journey-track" aria-hidden="true">
+        <span style={{ width: `${progress?.percent ?? 0}%` }} />
       </div>
-      <p className="mt-2 text-center text-[10px] sm:text-xs" style={{ color: 'var(--cp-faint)' }}>
+      <ol className="cp-journey-steps">
+        {steps.map((step, i) => {
+          const state = step.done ? 'is-done' : i === currentIndex ? 'is-current' : ''
+          return (
+            <li key={step.key} className={`cp-journey-step ${state}`.trim()} aria-current={i === currentIndex ? 'step' : undefined}>
+              <span className="cp-journey-step-icon" aria-hidden="true">
+                <Icon name={step.done ? 'check' : STEP_ICONS[step.key] || 'clipboard'} size={16} />
+              </span>
+              <span className="cp-journey-step-text">
+                <span className="cp-journey-step-num">{i + 1}</span>
+                {!compact && <span className="cp-journey-step-label">{labelMap[step.key] || step.label}</span>}
+              </span>
+            </li>
+          )
+        })}
+      </ol>
+      <p className="cp-journey-flow">
         {t('booked')} → {t('visit')} → {t('rx')} → {t('paid')}
       </p>
       {showNextStep && nextStep?.to ? (
-        <Link
-          to={nextStep.to}
-          className="mt-3 flex items-center justify-center gap-2 rounded-xl border border-[var(--cp-accent)]/30 bg-[var(--cp-accent)]/10 px-4 py-2.5 text-sm font-medium text-[var(--cp-accent)] hover:bg-[var(--cp-accent)]/15"
-        >
-          <span aria-hidden="true">{nextStep.icon}</span>
+        <Link to={nextStep.to} className="cp-journey-next">
+          <Icon name={nextStep.icon} size={16} />
           <span>
             {t('nextStep') || 'Next'}: {nextStep.title}
           </span>
-          <span aria-hidden="true">→</span>
+          <Icon name="arrowRight" size={15} />
         </Link>
       ) : null}
     </section>
   )
 }
+

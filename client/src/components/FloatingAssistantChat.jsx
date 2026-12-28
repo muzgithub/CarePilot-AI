@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { fetchAssistantHints, sendAssistantChat } from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../context/LanguageContext'
+import Icon from './Icon'
 
 const DISCLAIMER =
   'This recommendation is not a medical diagnosis. Please consult a licensed healthcare professional.'
@@ -39,6 +40,63 @@ function roleBlurb(role) {
     return 'Ask about prescriptions, stock, pharmacy orders, stock requests, payments, patients, and reminders.'
   }
   return 'Ask CarePilot about your care data.'
+}
+
+const ROUTE_RE = /(?<![\w/])(\/app\/[a-z-]+(?:\/[a-z0-9-]+)?|\/(?:book|doctors|services|contact|about|register|login)\b)/
+
+function InlineText({ text, allowApp }) {
+  return String(text)
+    .split(/(\*\*[^*]+\*\*)/g)
+    .map((part, i) => {
+      if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+        return <strong key={i}>{part.slice(2, -2)}</strong>
+      }
+      return part.split(ROUTE_RE).map((chunk, j) =>
+        j % 2 === 1 && (allowApp || !chunk.startsWith('/app/')) ? (
+          <Link key={`${i}-${j}`} to={chunk} className="cp-assistant-link">
+            {chunk}
+          </Link>
+        ) : (
+          chunk
+        ),
+      )
+    })
+}
+
+function ReplyText({ content, allowApp }) {
+  const blocks = []
+  for (const raw of String(content).split('\n')) {
+    const line = raw.trim()
+    if (!line) continue
+    const bullet = line.match(/^([-*•]|\d+[.)])\s+(.*)$/)
+    if (bullet) {
+      const item = /\d/.test(bullet[1]) ? line : bullet[2]
+      const last = blocks[blocks.length - 1]
+      if (last?.type === 'list') last.items.push(item)
+      else blocks.push({ type: 'list', items: [item] })
+    } else {
+      blocks.push({ type: 'p', text: line.replace(/^#{1,4}\s+/, '') })
+    }
+  }
+  return (
+    <div className="cp-assistant-reply">
+      {blocks.map((b, i) =>
+        b.type === 'list' ? (
+          <ul key={i} className="cp-assistant-results">
+            {b.items.map((item, j) => (
+              <li key={j}>
+                <InlineText text={item} allowApp={allowApp} />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p key={i}>
+            <InlineText text={b.text} allowApp={allowApp} />
+          </p>
+        ),
+      )}
+    </div>
+  )
 }
 
 export default function FloatingAssistantChat({ allowGuest = false }) {
@@ -151,7 +209,10 @@ export default function FloatingAssistantChat({ allowGuest = false }) {
       {open && (
         <section className="cp-assistant-panel" role="dialog" aria-label="CarePilot assistant">
           <header className="cp-assistant-head">
-            <div>
+            <span className="cp-assistant-avatar" aria-hidden="true">
+              <Icon name="spark" />
+            </span>
+            <div className="min-w-0 flex-1">
               <p className="cp-assistant-kicker">CarePilot AI</p>
               <h2>Assistant</h2>
               <p className="cp-assistant-sub">{isGuest ? publicText.blurb : roleBlurb(user.role)}</p>
@@ -162,7 +223,7 @@ export default function FloatingAssistantChat({ allowGuest = false }) {
               onClick={() => setOpen(false)}
               aria-label="Close assistant"
             >
-              ✕
+              <Icon name="close" size={16} />
             </button>
           </header>
 
@@ -185,7 +246,7 @@ export default function FloatingAssistantChat({ allowGuest = false }) {
                 key={`${m.role}-${idx}`}
                 className={`cp-assistant-bubble is-${m.role}`}
               >
-                <p>{m.content}</p>
+                {m.role === 'assistant' ? <ReplyText content={m.content} allowApp={signedIn} /> : <p>{m.content}</p>}
                 {m.role === 'assistant' && m.source && m.source !== 'error' && (
                   <span className="cp-assistant-meta">
                     source: {m.source}
@@ -210,8 +271,8 @@ export default function FloatingAssistantChat({ allowGuest = false }) {
               disabled={busy}
               maxLength={isGuest ? 800 : 2000}
             />
-            <button type="submit" disabled={busy || !input.trim()}>
-              Send
+            <button type="submit" disabled={busy || !input.trim()} aria-label="Send" title="Send">
+              <Icon name="send" size={17} />
             </button>
           </form>
           <p className="cp-assistant-disclaimer">{DISCLAIMER}</p>
@@ -227,7 +288,7 @@ export default function FloatingAssistantChat({ allowGuest = false }) {
       >
         {open ? (
           <>
-            <span aria-hidden="true">✕</span>
+            <Icon name="close" size={16} />
             <span>{t('close')}</span>
           </>
         ) : (

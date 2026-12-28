@@ -1,3 +1,4 @@
+import Icon from '../components/Icon'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import AppPageShell from '../components/AppPageShell'
@@ -76,7 +77,7 @@ export default function GuestBookingsPage() {
         <section className="cp-page-next-step">
           <div className="cp-page-next-step-inner">
             <div>
-              <p className="cp-next-step-kicker">🤖 AI-guided · Guest intake</p>
+              <p className="cp-next-step-kicker"><Icon name="spark" size={12} /> AI-guided · Guest intake</p>
               <p className="cp-next-step-title">
                 {newBookings.length} new booking{newBookings.length > 1 ? 's' : ''} to confirm
               </p>

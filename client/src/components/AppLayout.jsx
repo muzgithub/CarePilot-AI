@@ -10,40 +10,46 @@ import CarePilotLogo from './CarePilotLogo'
 import { RunDemoButton } from './DemoTourOverlay'
 import NotificationBell from './NotificationBell'
 import { DEVELOPER_CREDIT } from '../lib/credits'
+import Icon, { Avatar, iconForRoute } from './Icon'
+import CommandPalette from './CommandPalette'
 
 const SIDEBAR_COLLAPSED_KEY = 'cp-sidebar-collapsed'
 
 const NAV_ICONS = {
-  Home: '🏠',
-  'Today board': '📊',
-  Symptoms: '🩺',
-  'Symptom forms': '🩺',
-  Visits: '📅',
-  Medicines: '💊',
-  Prescriptions: '💊',
-  Payments: '💳',
-  Patients: '👥',
-  Doctors: '👨‍⚕️',
-  'Doctor desk': '🖥️',
-  Pharmacy: '⚗️',
-  'My journey': '🛤️',
-  'Patient journey': '🛤️',
-  'Lab reports': '🔬',
-  Reports: '🔬',
-  'Order medicines': '🛒',
-  'Find a doctor': '🔍',
-  Reminders: '⏰',
-  Messages: '🔔',
-  Analytics: '📈',
-  'Quick actions': '⚡',
-  'AI scoreboard': '🤖',
-  'Contact enquiries': '✉️',
-  'Guest bookings': '🗓️',
-  'System status': '🔌',
+  Home: 'home',
+  'Today board': 'dashboard',
+  'Quick actions': 'bolt',
+  'Order medicines': 'cart',
+  'Find a doctor': 'search',
 }
 
-function navIcon(label) {
-  return NAV_ICONS[label] || '•'
+const NAV_GROUPS = {
+  en: { main: 'Main', care: 'Care', operations: 'Operations', insights: 'Insights' },
+  hi: { main: 'मुख्य', care: 'देखभाल', operations: 'संचालन', insights: 'विश्लेषण' },
+  ta: { main: 'முதன்மை', care: 'பராமரிப்பு', operations: 'செயல்பாடுகள்', insights: 'பகுப்பாய்வு' },
+}
+
+const GROUP_BY_ROUTE = {
+  '/app/health-interviews': 'care',
+  '/app/journey': 'care',
+  '/app/doctor-dashboard': 'care',
+  '/app/reports': 'care',
+  '/app/doctors': 'care',
+  '/app/pharmacy': 'operations',
+  '/app/prescriptions': 'operations',
+  '/app/contact-enquiries': 'operations',
+  '/app/guest-bookings': 'operations',
+  '/app/follow-ups': 'operations',
+  '/app/notifications': 'operations',
+  '/app/analytics': 'insights',
+  '/app/ai-lab': 'insights',
+  '/app/integration': 'insights',
+}
+
+function groupNav(items) {
+  const groups = { care: [], operations: [], insights: [], more: [] }
+  for (const item of items) groups[GROUP_BY_ROUTE[item.to] || 'more'].push(item)
+  return Object.entries(groups).filter(([, list]) => list.length)
 }
 
 function CollapseToggle({ collapsed, onClick }) {
@@ -81,7 +87,7 @@ function SidebarNav({ items, t, onNavigate, sectionLabel, collapsed }) {
           title={collapsed ? translateNavLabel(item.label, t) : undefined}
         >
           <span className="cp-sidebar-icon" aria-hidden="true">
-            {navIcon(item.label)}
+            <Icon name={NAV_ICONS[item.label] || iconForRoute(item.to)} />
           </span>
           <span className="cp-sidebar-label">{translateNavLabel(item.label, t)}</span>
         </NavLink>
@@ -93,7 +99,8 @@ function SidebarNav({ items, t, onNavigate, sectionLabel, collapsed }) {
 export default function AppLayout() {
   const { user, logout } = useAuth()
   const { theme, toggleTheme } = useTheme()
-  const { t } = useLanguage()
+  const { t, lang } = useLanguage()
+  const groupLabels = NAV_GROUPS[lang] || NAV_GROUPS.en
   const navigate = useNavigate()
   const location = useLocation()
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -155,16 +162,23 @@ export default function AppLayout() {
       </div>
 
       <nav className="cp-sidebar-nav" aria-label="App navigation">
-        <SidebarNav items={primary} t={t} onNavigate={closeSidebar} collapsed={collapsed && !isMobile} />
-        {more.length > 0 ? (
+        <SidebarNav
+          items={primary}
+          t={t}
+          onNavigate={closeSidebar}
+          sectionLabel={groupLabels.main}
+          collapsed={collapsed && !isMobile}
+        />
+        {groupNav(more).map(([group, items]) => (
           <SidebarNav
-            items={more}
+            key={group}
+            items={items}
             t={t}
             onNavigate={closeSidebar}
-            sectionLabel={t('more')}
+            sectionLabel={groupLabels[group] || t('more')}
             collapsed={collapsed && !isMobile}
           />
-        ) : null}
+        ))}
       </nav>
 
       <div className="cp-sidebar-tools">
@@ -175,19 +189,24 @@ export default function AppLayout() {
       <div className="cp-sidebar-foot">
         {!collapsed || isMobile ? (
           <>
-            <span className="cp-sidebar-user" title={`${user?.full_name} (${user?.role})`}>
-              <span className="cp-sidebar-user-name">{user?.full_name}</span>
-              <span className="cp-sidebar-user-role">{user?.role}</span>
-            </span>
+            <div className="cp-sidebar-profile">
+              <Avatar name={user?.full_name} />
+              <span className="cp-sidebar-user" title={`${user?.full_name} (${user?.role})`}>
+                <span className="cp-sidebar-user-name">{user?.full_name}</span>
+                <span className="cp-sidebar-user-role">{user?.role}</span>
+              </span>
+            </div>
             <Link to="/" className="cp-sidebar-foot-link" onClick={closeSidebar}>
-              {t('backToWebsite')}
+              <Icon name="arrowLeft" size={14} />
+              {t('backToWebsite').replace(/^←\s*/, '')}
             </Link>
             <p className="cp-sidebar-developer">{DEVELOPER_CREDIT}</p>
           </>
         ) : null}
         {!isMobile && collapsed ? <CollapseToggle collapsed={collapsed} onClick={toggleCollapse} /> : null}
-        <button type="button" className="cp-btn cp-sidebar-logout w-full" onClick={handleLogout} title={t('logOut')}>
-          {collapsed && !isMobile ? '⎋' : t('logOut')}
+        <button type="button" className="cp-btn cp-sidebar-logout w-full" onClick={handleLogout} title={t('logOut')} aria-label={t('logOut')}>
+          <Icon name="logout" size={16} />
+          {collapsed && !isMobile ? null : t('logOut')}
         </button>
       </div>
     </>
@@ -218,9 +237,10 @@ export default function AppLayout() {
               aria-label="Toggle navigation"
               onClick={() => setSidebarOpen((open) => !open)}
             >
-              {sidebarOpen ? '✕' : '☰'}
+              <Icon name={sidebarOpen ? 'close' : 'menu'} />
             </button>
             <CarePilotLogo to="/app" size={28} showText={false} className="cp-app-topbar-logo" />
+            <CommandPalette role={user?.role} />
             <div className="cp-erp-topbar-meta">
               <span className="cp-erp-module-badge">CarePilot ERP</span>
             </div>
@@ -237,7 +257,7 @@ export default function AppLayout() {
               aria-label={theme === 'dark' ? t('lightMode') : t('darkMode')}
               title={theme === 'dark' ? t('lightMode') : t('darkMode')}
             >
-              <span aria-hidden="true">{theme === 'dark' ? '☀' : '🌙'}</span>
+              <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
             </button>
             <span className="cp-user-chip cp-app-topbar-user" title={`${user?.full_name} (${user?.role})`}>
               <span className="cp-user-name">{user?.full_name}</span>

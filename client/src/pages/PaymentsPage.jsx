@@ -1,3 +1,4 @@
+import Icon, { Avatar } from '../components/Icon'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import AppPageShell, { ErpKpiCard } from '../components/AppPageShell'
@@ -440,7 +441,7 @@ function PatientPayPanel({
                 onClick={() => onPayMode(m.id)}
                 className={`cp-payments-method ${payMode === m.id ? 'is-selected' : ''} ${disabled ? 'opacity-50' : ''}`}
               >
-                <span className="text-xl">{m.icon}</span>
+                <span className="cp-icon-tile"><Icon name={m.icon} /></span>
                 <p className="mt-2 font-medium">{m.label}</p>
                 <p className="mt-0.5 text-xs opacity-80">
                   {disabled ? 'Add Razorpay keys in server .env' : m.hint}
@@ -465,7 +466,7 @@ function PatientPayPanel({
                 onClick={() => onMethod(m.id)}
                 className={`cp-payments-method ${method === m.id ? 'is-selected' : ''}`}
               >
-                <span className="text-xl">{m.icon}</span>
+                <span className="cp-icon-tile"><Icon name={m.icon} /></span>
                 <p className="mt-2 font-medium">{m.label}</p>
                 <p className="mt-0.5 text-xs opacity-80">{m.hint}</p>
               </button>
@@ -676,20 +677,23 @@ function StaffPaymentsView() {
             label="Pending"
             value={String(summary.pending || 0)}
             hint={formatINR(summary.pending_amount || 0)}
-            icon="⏳"
+            icon="clock"
+            tone="warn"
             to="/app/payments"
           />
           <ErpKpiCard
             label="Collected"
             value={String(summary.paid || 0)}
             hint={formatINR(summary.paid_amount || 0)}
-            icon="✓"
+            icon="check"
+            tone="ok"
           />
           <ErpKpiCard
             label="Failed"
             value={String(summary.failed || 0)}
             hint="Needs follow-up"
-            icon="!"
+            icon="alert"
+            tone="bad"
           />
         </div>
       )}
@@ -700,13 +704,14 @@ function StaffPaymentsView() {
       <section className="cp-erp-panel space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h2 className="cp-erp-panel-title">Payment ledger</h2>
-          <div className="flex flex-wrap gap-2">
+          <div className="cp-seg-tabs" role="group" aria-label="Payment status">
             {STATUS_FILTERS.map((f) => (
               <button
                 key={f.id || 'all'}
                 type="button"
                 onClick={() => setStatusFilter(f.id)}
-                className={`cp-btn text-xs ${statusFilter === f.id ? 'cp-btn-primary' : ''}`}
+                aria-pressed={statusFilter === f.id}
+                className={statusFilter === f.id ? 'is-active' : ''}
               >
                 {f.label}
               </button>
@@ -766,19 +771,22 @@ function StaffPaymentsView() {
                 key: 'patient',
                 label: 'Patient',
                 render: (p) => (
-                  <div>
-                    <p className="font-medium">{p.patient_name || '—'}</p>
-                    <p className="text-xs" style={{ color: 'var(--cp-muted)' }}>
-                      {p.patient_code}
-                      {p.doctor_name ? ` · Dr. ${p.doctor_name}` : ''}
-                    </p>
+                  <div className="cp-person">
+                    <Avatar name={p.patient_name} />
+                    <div className="min-w-0">
+                      <p className="font-medium">{p.patient_name || '—'}</p>
+                      <p className="text-xs" style={{ color: 'var(--cp-muted)' }}>
+                        {p.patient_code}
+                        {p.doctor_name ? ` · Dr. ${p.doctor_name}` : ''}
+                      </p>
+                    </div>
                   </div>
                 ),
               },
               {
                 key: 'amount',
                 label: 'Amount',
-                render: (p) => <span className="font-medium">{formatINR(p.amount)}</span>,
+                render: (p) => <span className="cp-amount">{formatINR(p.amount)}</span>,
               },
               {
                 key: 'status',
@@ -997,11 +1005,11 @@ function BillBadge({ payment }) {
 function StatusBadge({ status }) {
   const map = {
     pending: 'cp-badge-amber',
-    paid: 'cp-badge-teal',
+    paid: 'cp-badge-ok',
     failed: 'cp-badge-rose',
   }
   const label = status === 'paid' ? 'paid' : status
-  return <span className={`cp-badge text-[0.65rem] ${map[status] || ''}`}>{label}</span>
+  return <span className={`cp-badge cp-status-pill ${map[status] || ''}`}>{label}</span>
 }
 
 function EmptyPayable() {

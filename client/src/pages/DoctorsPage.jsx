@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import DoctorPhoto from '../components/DoctorPhoto'
+import { Avatar } from '../components/Icon'
 import { deleteDoctor, fetchDoctors } from '../api/client'
 import GlassLoader from '../components/GlassLoader'
 import { useAuth } from '../context/AuthContext'
@@ -121,7 +123,16 @@ export default function DoctorsPage() {
               {items.map((d) => (
                   <tr key={d.id} className="border-t border-slate-800/80">
                     <td className="px-4 py-3 font-mono text-xs text-teal-300">{d.doctor_code}</td>
-                    <td className="px-4 py-3">{d.full_name}</td>
+                    <td className="px-4 py-3">
+                      <span className="cp-person font-medium">
+                        {d.photo_url ? (
+                          <DoctorPhoto src={d.photo_url} name={d.full_name} className="cp-doctor-photo-xs" />
+                        ) : (
+                          <Avatar name={d.full_name} size={30} />
+                        )}
+                        {d.full_name}
+                      </span>
+                    </td>
                     <td className="px-4 py-3 text-slate-400">{d.department}</td>
                     <td className="px-4 py-3 text-slate-400">{d.specialization}</td>
                     <td className="px-4 py-3">

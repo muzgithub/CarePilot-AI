@@ -1,3 +1,4 @@
+import Icon from './Icon'
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
@@ -82,7 +83,7 @@ export default function PublicSiteLayout() {
                 aria-label={theme === 'dark' ? t('lightMode') : t('darkMode')}
                 title={theme === 'dark' ? t('lightMode') : t('darkMode')}
               >
-                <span aria-hidden="true">{theme === 'dark' ? '☀' : '🌙'}</span>
+                <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
               </button>
             </div>
 
@@ -115,7 +116,7 @@ export default function PublicSiteLayout() {
               aria-label={c.nav.toggleMenu}
               onClick={() => setMenuOpen((open) => !open)}
             >
-              {menuOpen ? '✕' : '☰'}
+              <Icon name={menuOpen ? 'close' : 'menu'} />
             </button>
           </div>
         </div>

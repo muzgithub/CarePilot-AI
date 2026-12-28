@@ -1,3 +1,4 @@
+import Icon from '../components/Icon'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
@@ -239,7 +240,7 @@ export default function DoctorDashboardPage() {
         <section className="cp-guided-action-strip">
           <div>
             <p className="text-sm font-semibold text-teal-300">
-              {guidedAction.icon} {guidedAction.title}
+              <Icon name={guidedAction.icon} size={16} className="cp-inline-icon" />{guidedAction.title}
             </p>
             <p className="text-xs text-slate-400">{guidedAction.hint}</p>
           </div>

@@ -1,7 +1,13 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { fetchPublicDoctors } from '../../api/client'
+import heroCare from '../../assets/site/hero-care.jpg'
+import heroDoctor from '../../assets/site/hero-doctor.jpg'
+import DoctorPhoto from '../../components/DoctorPhoto'
+import Icon from '../../components/Icon'
 import { RunDemoButton } from '../../components/DemoTourOverlay'
-import SiteImage from '../../components/SiteImage'
-import { FEATURE_ICONS, imageFallback, imageSrc } from '../../data/siteAssets'
+import { DepartmentsVisual, DoctorsVisual } from '../../components/SiteVisuals'
+import { FEATURE_ICONS } from '../../data/siteAssets'
 import { useHospitalSiteContent } from '../../hooks/useHospitalSiteContent'
 
 const FEATURES = [
@@ -14,72 +20,189 @@ const FEATURES = [
 ]
 
 const TODAY_ICONS = ['🏥', '🚑', '💊', '📅']
+const TODAY_TONES = ['info', 'bad', 'ok', 'warn']
+
+function HeroTitle({ title }) {
+  const text = String(title || '')
+  const comma = text.indexOf(', ')
+  if (comma > 0) {
+    const from = ', from '
+    const cut = comma + (text.startsWith(from, comma) ? from.length : 2)
+    return (
+      <>
+        {text.slice(0, cut)}
+        <span>{text.slice(cut)}</span>
+      </>
+    )
+  }
+  const dash = text.indexOf(' - ')
+  if (dash > 0) {
+    return (
+      <>
+        <span>{text.slice(0, dash)}</span>
+        {text.slice(dash)}
+      </>
+    )
+  }
+  return text
+}
+
+function usePublicDoctors() {
+  const [doctors, setDoctors] = useState([])
+
+  useEffect(() => {
+    let active = true
+    fetchPublicDoctors()
+      .then((res) => {
+        if (active) setDoctors(res?.data?.items || [])
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
+
+  return doctors
+}
+
+function HeroVisual({ stats, doctors }) {
+  const [emergency, specialists] = stats
+  const faces = doctors.filter((d) => d.photo_url).slice(0, 4)
+  return (
+    <div className="cp-hero-visual">
+      <span className="cp-hero-backdrop" aria-hidden="true" />
+      <div className="cp-hero-main">
+        <img src={heroDoctor} alt="CarePilot doctor" fetchPriority="high" />
+      </div>
+      <div className="cp-hero-inset">
+        <img src={heroCare} alt="Doctor examining a patient" />
+      </div>
+      {emergency ? (
+        <div className="cp-hero-chip cp-hero-chip-top">
+          <span className="cp-icon-tile is-bad" aria-hidden="true">
+            <Icon name="pulse" size={18} />
+          </span>
+          <span>
+            <strong>{emergency.value}</strong>
+            <small>{emergency.label}</small>
+          </span>
+        </div>
+      ) : null}
+      {specialists ? (
+        <Link to="/doctors" className="cp-hero-chip cp-hero-chip-bottom">
+          {faces.length ? (
+            <span className="cp-hero-faces" aria-hidden="true">
+              {faces.map((d) => (
+                <DoctorPhoto key={d.id} src={d.photo_url} name={d.full_name} className="cp-doctor-photo-sm" />
+              ))}
+            </span>
+          ) : (
+            <span className="cp-icon-tile is-info" aria-hidden="true">
+              <Icon name="stethoscope" size={18} />
+            </span>
+          )}
+          <span>
+            <strong>{specialists.value}</strong>
+            <small>{specialists.label}</small>
+          </span>
+        </Link>
+      ) : null}
+    </div>
+  )
+}
+
+function DoctorPreview({ doctors, bookLabel }) {
+  if (!doctors.length) return null
+
+  return (
+    <ul className="cp-row-list cp-public-doctor-preview">
+      {doctors.slice(0, 3).map((doc) => (
+        <li key={doc.id} className="cp-row">
+          <DoctorPhoto src={doc.photo_url} name={doc.full_name} className="cp-doctor-photo-sm" />
+          <div className="cp-row-main">
+            <p className="cp-row-title">{doc.full_name}</p>
+            <p className="cp-row-sub">
+              {[doc.department, doc.consultation_fee ? `₹${Number(doc.consultation_fee).toFixed(0)}` : null]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+          </div>
+          <Link to="/book" className="cp-btn cp-btn-sm">
+            {bookLabel}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  )
+}
 
 export default function HomePage() {
   const { content: c } = useHospitalSiteContent()
+  const doctors = usePublicDoctors()
 
   return (
     <>
-      <section className="cp-public-hero cp-public-hero-clean">
-        <div className="cp-public-container cp-public-hero-grid">
-          <div className="cp-public-hero-copy">
-            <p className="cp-public-kicker">{c.home.kicker}</p>
-            <h1 className="cp-public-hero-title">{c.home.title}</h1>
-            <p className="cp-public-lead">{c.home.lead}</p>
-            <div className="cp-public-actions">
-              <Link to="/register" className="cp-btn cp-btn-primary px-6 py-3">
-                {c.shared.registerPatient}
-              </Link>
-              <RunDemoButton variant="secondary" />
-              <Link to="/services" className="cp-btn px-6 py-3">
-                {c.shared.viewServices}
-              </Link>
+      <section className="cp-public-hero cp-public-hero-clean cp-hero">
+        <div className="cp-public-container">
+          <div className="cp-hero-grid">
+            <div className="cp-public-hero-copy">
+              <p className="cp-public-kicker">
+                <Icon name="spark" size={14} />
+                {c.home.kicker}
+              </p>
+              <h1 className="cp-public-hero-title">
+                <HeroTitle title={c.home.title} />
+              </h1>
+              <p className="cp-public-lead">{c.home.lead}</p>
+              <div className="cp-public-actions">
+                <Link to="/register" className="cp-btn cp-btn-primary px-6 py-3">
+                  {c.shared.registerPatient}
+                  <Icon name="arrowRight" size={16} />
+                </Link>
+                <RunDemoButton variant="secondary" />
+                <Link to="/services" className="cp-btn px-6 py-3">
+                  {c.shared.viewServices}
+                </Link>
+              </div>
+              <div className="cp-public-feature-strip">
+                {FEATURES.map((f) => (
+                  <span key={f.key} className="cp-public-feature-chip" title={f.key}>
+                    <Icon name={f.icon} size={14} className="cp-accent-icon" />
+                    {f.key}
+                  </span>
+                ))}
+              </div>
             </div>
-            <div className="cp-public-feature-strip">
-              {FEATURES.map((f) => (
-                <span key={f.key} className="cp-public-feature-chip" title={f.key}>
-                  <span aria-hidden="true">{f.icon}</span>
-                  {f.key}
-                </span>
-              ))}
-            </div>
+            <HeroVisual stats={c.stats} doctors={doctors} />
           </div>
 
-          <div className="cp-public-hero-showcase">
-            <div className="cp-public-hero-showcase-visual">
-              <SiteImage
-                src={imageSrc('heroBanner')}
-                fallback={imageFallback('heroBanner')}
-                alt="CarePilot appointment dashboard"
-                className="cp-public-hero-showcase-art"
-                loading="eager"
-              />
-              <div className="cp-public-hero-showcase-float cp-public-hero-showcase-float-a">
-                <strong>{c.stats[0]?.value}</strong>
-                <span>{c.stats[0]?.label}</span>
-              </div>
-              <div className="cp-public-hero-showcase-float cp-public-hero-showcase-float-b">
-                <strong>{c.stats[1]?.value}</strong>
-                <span>{c.stats[1]?.label}</span>
-              </div>
-            </div>
-
-            <div className="cp-public-hero-showcase-body">
-              <p className="cp-public-hero-showcase-kicker">{c.home.todayTitle}</p>
-              <ul className="cp-public-hero-showcase-grid">
-                {c.home.todayItems.map((item, index) => (
-                  <li key={item} className="cp-public-hero-showcase-tile">
-                    <span className="cp-public-hero-showcase-tile-icon" aria-hidden="true">
-                      {TODAY_ICONS[index] ?? '✓'}
-                    </span>
-                    <span className="cp-public-hero-showcase-tile-text">{item}</span>
-                  </li>
-                ))}
-              </ul>
-              <Link to="/contact" className="cp-btn cp-btn-primary cp-public-hero-showcase-cta">
+          <div className="cp-hero-today">
+            <div className="cp-hero-today-head">
+              <p className="cp-hero-today-title">
+                <span className="cp-hero-live" aria-hidden="true" />
+                {c.home.todayTitle}
+              </p>
+              <Link to="/contact" className="cp-hero-today-link">
                 {c.shared.findContact}
+                <Icon name="arrowRight" size={15} />
               </Link>
             </div>
+            <ul className="cp-hero-today-list">
+              {c.home.todayItems.map((item, index) => {
+                const [head, ...rest] = String(item).split(' · ')
+                return (
+                  <li key={item}>
+                    <span className={`cp-icon-tile is-${TODAY_TONES[index % 4]}`} aria-hidden="true">
+                      <Icon name={TODAY_ICONS[index] ?? 'check'} size={18} />
+                    </span>
+                    <span>
+                      <strong>{head}</strong>
+                      {rest.length ? <small>{rest.join(' · ')}</small> : null}
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
           </div>
         </div>
       </section>
@@ -99,14 +222,7 @@ export default function HomePage() {
 
       <section className="cp-public-section">
         <div className="cp-public-container cp-public-split">
-          <div className="cp-public-split-media cp-public-illustration-wrap">
-            <SiteImage
-              src={imageSrc('hospitalLobby')}
-              fallback={imageFallback('hospitalLobby')}
-              alt="Hospital facilities"
-              className="cp-public-illustration"
-            />
-          </div>
+          <DepartmentsVisual departments={c.departments} />
           <div>
             <p className="cp-public-kicker">{c.home.departmentsKicker}</p>
             <h2 className="cp-public-section-title">{c.home.departmentsTitle}</h2>
@@ -126,7 +242,7 @@ export default function HomePage() {
             {c.departments.map((dept) => (
               <article key={dept.name} className="cp-public-dept-card cp-card p-5">
                 <span className="cp-public-dept-icon" aria-hidden="true">
-                  {dept.icon}
+                  <Icon name={dept.icon} size={22} />
                 </span>
                 <h3 className="mt-3 text-lg font-semibold">{dept.name}</h3>
                 <p className="cp-public-card-text">{dept.summary}</p>
@@ -164,6 +280,7 @@ export default function HomePage() {
             <p className="cp-public-lead mt-3">
               Browse specialists, book as a guest, or sign in to manage appointments and prescriptions in one place.
             </p>
+            <DoctorPreview doctors={doctors} bookLabel={c.nav?.guestBook || 'Book visit'} />
             <div className="cp-public-actions mt-5">
               <Link to="/doctors" className="cp-btn cp-btn-primary px-6 py-3">
                 Meet our doctors
@@ -173,14 +290,7 @@ export default function HomePage() {
               </Link>
             </div>
           </div>
-          <div className="cp-public-split-media cp-public-illustration-wrap">
-            <SiteImage
-              src={imageSrc('doctorTeam')}
-              fallback={imageFallback('doctorTeam')}
-              alt="Medical team"
-              className="cp-public-illustration"
-            />
-          </div>
+          <DoctorsVisual stats={c.stats} />
         </div>
       </section>
 

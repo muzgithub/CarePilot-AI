@@ -1,3 +1,4 @@
+import Icon from './Icon'
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { fetchNextStep } from '../api/client'
@@ -40,13 +41,15 @@ export default function NextStepBanner({ className = '' }) {
       aria-label={t('nextStep') || 'Suggested next step'}
     >
       <div className="cp-next-step-inner">
+        <span className="cp-next-step-icon" aria-hidden="true">
+          <Icon name={next.icon || 'spark'} size={20} />
+        </span>
         <div className="cp-next-step-copy">
           <p className="cp-next-step-kicker">
-            {next.ai_enabled ? '🤖 AI-guided · ' : ''}
+            {next.ai_enabled ? <><Icon name="spark" size={12} /> AI-guided · </> : ''}
             {t('nextStep') || 'Suggested next step'}
           </p>
           <p className="cp-next-step-title">
-            <span aria-hidden="true">{next.icon} </span>
             {next.title}
           </p>
           <p className="cp-next-step-hint">{next.hint}</p>
@@ -61,7 +64,7 @@ export default function NextStepBanner({ className = '' }) {
             onClick={() => setHidden(true)}
             aria-label={t('dismiss') || 'Dismiss'}
           >
-            ✕
+            <Icon name="close" size={14} />
           </button>
         </div>
       </div>

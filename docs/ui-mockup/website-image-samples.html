@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en" data-mode="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CarePilot website image samples</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+:root {
+  --bg:#eef3fb; --surface:rgba(255,255,255,.72); --solid:#fff; --soft:rgba(37,70,140,.05); --line:rgba(37,70,140,.12);
+  --ink:#10202e; --muted:#56677a; --brand:#0891b2; --brand2:#6366f1; --brand-soft:rgba(8,145,178,.12);
+  --grad:linear-gradient(135deg,#0891b2,#6366f1); --shadow:0 10px 40px rgba(37,70,140,.1);
+  --ok:#15803d; --ok-bg:#e9f7ee; --warn:#b45309; --warn-bg:#fef4e4; --bad:#c2410c; --bad-bg:#fdeee8; --info:#2563eb; --info-bg:#eaf1fe;
+}
+[data-mode="dark"] {
+  color-scheme:dark; --bg:#0b1220; --surface:rgba(20,30,50,.65); --solid:#16213a; --soft:rgba(255,255,255,.06); --line:rgba(255,255,255,.09);
+  --ink:#e8eef6; --muted:#9aa8ba; --brand:#22d3ee; --brand2:#818cf8; --brand-soft:rgba(34,211,238,.12);
+  --grad:linear-gradient(135deg,#0e7490,#4338ca); --shadow:0 10px 30px rgba(0,0,0,.25);
+  --ok:#4ade80; --ok-bg:rgba(74,222,128,.12); --warn:#fbbf24; --warn-bg:rgba(251,191,36,.12); --bad:#fb923c; --bad-bg:rgba(251,146,60,.12); --info:#93c5fd; --info-bg:rgba(147,197,253,.12);
+}
+* { box-sizing:border-box; }
+body { margin:0; font-family:"Plus Jakarta Sans","Segoe UI",system-ui,sans-serif; color:var(--ink); font-size:14px; line-height:1.55;
+  background:radial-gradient(900px 520px at 10% -10%,rgba(34,211,238,.25),transparent 62%),radial-gradient(820px 520px at 100% 0%,rgba(99,102,241,.22),transparent 62%),var(--bg); background-attachment:fixed; min-height:100vh; }
+h1,h2,h3,p { margin:0; }
+img { display:block; max-width:100%; }
+button { font:inherit; cursor:pointer; }
+svg.i { width:18px; height:18px; flex:none; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.muted { color:var(--muted); }
+
+.bar { position:sticky; top:0; z-index:50; display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; padding:10px 18px; background:#0b1220; color:#e2e8f0; font-size:13px; }
+.seg { display:inline-flex; flex-wrap:wrap; gap:2px; padding:3px; border-radius:10px; background:rgba(255,255,255,.08); }
+.seg button { border:0; background:transparent; padding:6px 11px; border-radius:7px; color:#cbd5e1; }
+.seg button.on { background:#fff; color:#0b1220; font-weight:600; }
+.grp { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+
+.wrap { max-width:1140px; margin:0 auto; padding:0 24px; }
+.nav { display:flex; align-items:center; gap:24px; height:66px; }
+.navwrap { border-bottom:1px solid var(--line); background:var(--surface); backdrop-filter:blur(16px); }
+.logo { display:flex; align-items:center; gap:10px; font-weight:800; font-size:16px; }
+.logo i { width:34px; height:34px; border-radius:10px; background:var(--grad); display:grid; place-items:center; color:#fff; }
+.nav nav { display:flex; gap:20px; margin:auto; color:var(--muted); font-weight:500; }
+.nav nav .on { color:var(--brand); font-weight:700; }
+
+.pick { display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding-top:22px; padding-bottom:6px; }
+.pick button { border:1px solid var(--line); background:var(--surface); color:var(--ink); padding:8px 14px; border-radius:12px; font-weight:600; }
+.pick button.on { background:var(--grad); color:#fff; border-color:transparent; }
+.pick em { font-style:normal; font-size:11px; margin-left:6px; padding:2px 7px; border-radius:99px; background:var(--ok-bg); color:var(--ok); }
+.pick button.on em { background:rgba(255,255,255,.2); color:#fff; }
+.note { color:var(--muted); font-size:13px; padding-top:6px; }
+
+.btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; border:1px solid var(--line); background:var(--surface); color:var(--ink); padding:11px 18px; border-radius:13px; font-weight:600; white-space:nowrap; }
+.btn.p { background:var(--grad); color:#fff; border-color:transparent; box-shadow:0 8px 20px rgba(99,102,241,.28); }
+.btn.w { background:#fff; color:#10202e; border-color:#fff; }
+.btn.g { background:rgba(255,255,255,.12); color:#fff; border-color:rgba(255,255,255,.45); }
+.btn.sm { padding:6px 11px; font-size:12px; border-radius:10px; }
+.card { background:var(--surface); border:1px solid var(--line); border-radius:20px; box-shadow:var(--shadow); padding:22px; backdrop-filter:blur(16px); }
+.eyebrow { display:inline-flex; align-items:center; gap:7px; padding:5px 12px; border-radius:99px; background:var(--brand-soft); color:var(--brand); font-weight:700; font-size:12px; letter-spacing:.03em; text-transform:uppercase; }
+h1 { font-size:clamp(32px,4.2vw,50px); line-height:1.08; letter-spacing:-.035em; font-weight:800; margin:16px 0; }
+h1 span { background:var(--grad); -webkit-background-clip:text; background-clip:text; color:transparent; }
+[data-mode="dark"] h1 span { background:linear-gradient(135deg,#22d3ee,#a5b4fc); -webkit-background-clip:text; background-clip:text; }
+h2 { font-size:clamp(24px,2.6vw,32px); line-height:1.15; letter-spacing:-.025em; font-weight:800; margin:12px 0; }
+h3 { font-size:16px; font-weight:700; }
+.lead { color:var(--muted); font-size:16px; max-width:560px; }
+.actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:24px; }
+.chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:22px; }
+.chip { display:inline-flex; align-items:center; gap:6px; padding:5px 11px; border-radius:99px; border:1px solid var(--line); background:var(--surface); font-size:12px; font-weight:600; }
+.chip svg { width:14px; height:14px; color:var(--brand); }
+.tile { width:42px; height:42px; border-radius:13px; display:grid; place-items:center; flex:none; background:var(--brand-soft); color:var(--brand); }
+.tile.ok { background:var(--ok-bg); color:var(--ok); } .tile.warn { background:var(--warn-bg); color:var(--warn); }
+.tile.bad { background:var(--bad-bg); color:var(--bad); } .tile.info { background:var(--info-bg); color:var(--info); }
+.tile.grad { background:var(--grad); color:#fff; }
+.sec { padding-top:44px; padding-bottom:44px; }
+.split { display:grid; grid-template-columns:1fr 1fr; gap:48px; align-items:center; }
+.grid { display:grid; gap:18px; }
+.g2 { grid-template-columns:repeat(2,minmax(0,1fr)); } .g3 { grid-template-columns:repeat(3,minmax(0,1fr)); } .g4 { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.photo { width:100%; height:100%; object-fit:cover; border-radius:24px; }
+.frame { position:relative; border-radius:26px; overflow:hidden; box-shadow:0 24px 60px rgba(37,70,140,.22); }
+.frame img { width:100%; height:100%; object-fit:cover; }
+.float { position:absolute; display:flex; align-items:center; gap:10px; padding:10px 14px 10px 10px; border-radius:16px; background:var(--solid); border:1px solid var(--line); box-shadow:0 14px 34px rgba(15,30,60,.22); z-index:2; }
+.float b { display:block; font-size:16px; line-height:1.1; color:var(--brand); }
+.float small { color:var(--muted); font-size:12px; font-weight:600; }
+.today { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+.today div { display:flex; gap:8px; align-items:center; padding:9px 10px; border-radius:12px; background:var(--soft); font-size:12px; font-weight:500; }
+.today svg { color:var(--brand); width:16px; height:16px; }
+.kicker { font-size:12px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--brand); }
+
+/* banner A */
+.heroA { position:relative; padding:0 0 70px; }
+.heroA .frame { height:470px; border-radius:140px 26px 26px 26px; }
+.heroA .frame img { object-position:62% 20%; }
+.heroA .f1 { left:-24px; top:70px; } .heroA .f2 { right:-14px; top:210px; }
+.heroA .panel { position:absolute; left:24px; right:24px; bottom:0; background:var(--solid); padding:16px; }
+
+/* banner B */
+.heroB { position:relative; margin-top:20px; border-radius:30px; overflow:hidden; min-height:520px; display:flex; align-items:center; color:#fff; box-shadow:0 24px 60px rgba(37,70,140,.25); }
+.heroB > img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.heroB::before { content:""; position:absolute; inset:0; z-index:1; background:linear-gradient(100deg,rgba(8,30,60,.94) 0%,rgba(8,70,110,.82) 45%,rgba(67,56,202,.25) 100%); }
+.heroB .in { position:relative; z-index:2; display:grid; grid-template-columns:1.15fr .85fr; gap:36px; align-items:center; padding:52px; width:100%; }
+.heroB .eyebrow { background:rgba(255,255,255,.14); color:#a5f3fc; }
+.heroB h1 span { background:linear-gradient(135deg,#67e8f9,#c7d2fe); -webkit-background-clip:text; background-clip:text; }
+.heroB .lead { color:rgba(255,255,255,.85); }
+.heroB .chip { background:rgba(255,255,255,.1); border-color:rgba(255,255,255,.2); color:#fff; }
+.heroB .chip svg { color:#67e8f9; }
+.glassdark { background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.25); border-radius:22px; padding:20px; backdrop-filter:blur(18px); }
+.glassdark .row { display:flex; gap:10px; align-items:center; padding:11px 0; border-top:1px solid rgba(255,255,255,.15); font-size:13px; }
+.glassdark .row:first-of-type { border-top:0; }
+.glassdark .kicker { color:#a5f3fc; margin-bottom:6px; }
+.statline { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:16px; }
+.statline div { background:rgba(255,255,255,.12); border-radius:14px; padding:12px; }
+.statline b { display:block; font-size:22px; }
+
+/* banner C */
+.heroC { text-align:center; padding-top:40px; }
+.heroC h1, .heroC .lead { margin-left:auto; margin-right:auto; max-width:760px; }
+.heroC .actions, .heroC .chips { justify-content:center; }
+.searchbar { display:flex; gap:8px; max-width:620px; margin:26px auto 0; padding:7px; border-radius:18px; background:var(--solid); border:1px solid var(--line); box-shadow:var(--shadow); }
+.searchbar span { flex:1; display:flex; align-items:center; gap:10px; padding:0 10px; color:var(--muted); text-align:left; }
+.collage { display:grid; grid-template-columns:1fr 1.3fr 1fr; gap:18px; margin-top:44px; align-items:end; }
+.collage .frame { height:250px; }
+.collage .frame:nth-child(2) { height:320px; }
+.collage .cap { position:absolute; left:12px; bottom:12px; right:12px; display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:14px; background:var(--solid); text-align:left; }
+.collage .cap b { color:var(--brand); font-size:16px; }
+.todayrow { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-top:18px; text-align:left; }
+.todayrow .card { padding:14px; display:flex; gap:10px; align-items:center; font-size:12px; font-weight:600; }
+
+/* team */
+.list { margin-top:18px; padding:14px 16px; }
+.item { display:flex; align-items:center; gap:12px; padding:10px 0; border-top:1px solid var(--line); }
+.item:first-child { border-top:0; padding-top:0; } .item:last-child { padding-bottom:0; }
+.item .grow { flex:1; min-width:0; }
+.av { width:38px; height:38px; border-radius:50%; object-fit:cover; object-position:center 15%; flex:none; }
+.teamA { position:relative; }
+.teamA .frame { height:420px; }
+.teamA .frame img { object-position:center 20%; }
+.teamA .f1 { left:-20px; bottom:28px; } .teamA .f2 { right:-14px; bottom:110px; }
+.teamB { display:grid; grid-template-columns:1.2fr 1fr; grid-template-rows:200px 200px; gap:14px; }
+.teamB .frame:first-child { grid-row:span 2; }
+.teamB .frame img { object-position:center 18%; }
+.teamB .tag { position:absolute; left:10px; bottom:10px; padding:5px 10px; border-radius:10px; background:var(--solid); font-size:12px; font-weight:700; }
+.teamC { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+.teamC .card { padding:0; overflow:hidden; }
+.teamC .card:nth-child(even) { transform:translateY(26px); }
+.teamC img { width:100%; height:170px; object-fit:cover; object-position:center 15%; }
+.teamC .b { padding:12px 14px; }
+.teamC .b small { color:var(--brand); font-weight:600; }
+
+/* about */
+.aboutHero .frame { height:340px; }
+.mission { display:flex; gap:16px; align-items:flex-start; }
+.mission .tile { width:52px; height:52px; border-radius:16px; }
+.mission .tile svg { width:24px; height:24px; }
+.val .tile { margin-bottom:14px; }
+.fac { display:grid; gap:10px; margin-top:20px; }
+.fac div { display:flex; align-items:center; gap:12px; padding:10px 12px; border-radius:14px; background:var(--surface); border:1px solid var(--line); font-weight:500; }
+.fac .tile { width:36px; height:36px; border-radius:11px; }
+.gallery { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-top:22px; }
+.gallery .frame { height:170px; border-radius:18px; }
+.gallery span { position:absolute; inset:auto 0 0; padding:28px 14px 12px; color:#fff; font-weight:700; background:linear-gradient(transparent,rgba(8,20,40,.8)); }
+.steps { display:grid; gap:16px; margin-top:16px; }
+.steps div { display:flex; gap:12px; }
+.num { width:30px; height:30px; border-radius:50%; display:grid; place-items:center; background:var(--grad); color:#fff; font-weight:800; font-size:12px; flex:none; }
+.iconHero { position:relative; height:340px; border-radius:26px; background:var(--grad); overflow:hidden; display:grid; place-items:center; color:#fff; }
+.iconHero > svg { width:120px; height:120px; stroke-width:1.2; }
+.iconHero .orb { position:absolute; width:64px; height:64px; border-radius:20px; background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.3); display:grid; place-items:center; backdrop-filter:blur(8px); }
+.iconHero .orb svg { width:28px; height:28px; }
+
+/* doctors */
+.doc { padding:0; overflow:hidden; display:flex; flex-direction:column; }
+.doc .ph { position:relative; height:250px; }
+.doc .ph img { width:100%; height:100%; object-fit:cover; object-position:center 15%; }
+.doc .dept { position:absolute; left:12px; bottom:12px; display:inline-flex; gap:6px; align-items:center; padding:5px 11px; border-radius:99px; background:var(--solid); color:var(--brand); font-size:12px; font-weight:700; }
+.doc .dept svg { width:14px; height:14px; }
+.doc .body { padding:18px 20px 20px; display:flex; flex-direction:column; gap:6px; flex:1; }
+.doc .fee { display:flex; justify-content:space-between; padding:10px 12px; border-radius:12px; background:var(--soft); margin:6px 0; }
+.doc .hrs { display:flex; gap:6px; align-items:center; font-size:12px; color:var(--muted); }
+.doc .hrs svg { width:14px; height:14px; }
+.doc .btn { margin-top:auto; }
+.docB { display:flex; flex-direction:column; align-items:center; text-align:center; gap:6px; }
+.docB .ring { padding:4px; border-radius:50%; background:var(--grad); margin-bottom:8px; }
+.docB .ring img, .docB .ring .init { width:110px; height:110px; border-radius:50%; object-fit:cover; object-position:center 15%; border:4px solid var(--solid); }
+.docB .btn { width:100%; margin-top:auto; }
+.docC { display:grid; grid-template-columns:150px 1fr; gap:18px; padding:14px; }
+.docC .ph { border-radius:14px; overflow:hidden; min-height:190px; }
+.docC .ph img { width:100%; height:100%; object-fit:cover; object-position:center 15%; }
+.docC .body { display:flex; flex-direction:column; gap:5px; }
+.docC .btn { margin-top:auto; align-self:flex-start; }
+.init { width:100%; height:100%; display:grid; place-items:center; background:linear-gradient(135deg,rgba(8,145,178,.18),rgba(99,102,241,.18)); color:var(--brand); font-size:42px; font-weight:800; }
+.docB .ring .init { background:var(--solid); font-size:32px; }
+.upload { display:flex; flex-wrap:wrap; gap:18px; align-items:center; margin-top:28px; }
+.upload img { width:84px; height:84px; border-radius:18px; object-fit:cover; object-position:center 15%; }
+.upload .grow { flex:1; min-width:220px; }
+footer { padding:30px 24px 40px; text-align:center; color:var(--muted); font-size:12px; }
+
+@media (max-width:900px) {
+  .split, .heroB .in, .g3, .g4, .todayrow, .collage { grid-template-columns:1fr; }
+  .g2, .gallery { grid-template-columns:1fr; }
+  .nav nav { display:none; } .nav .btn { margin-left:auto; }
+  .heroA .f1, .teamA .f1 { left:10px; } .heroA .f2, .teamA .f2 { right:10px; }
+  .heroB .in { padding:28px; }
+  .heroA { padding-bottom:0; } .heroA .panel { position:relative; left:0; right:0; margin-top:-40px; }
+  .collage .frame, .collage .frame:nth-child(2) { height:220px; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+  <symbol id="cross" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke-width="3"/></symbol>
+  <symbol id="spark" viewBox="0 0 24 24"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/></symbol>
+  <symbol id="cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+  <symbol id="pill" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="8" rx="4" transform="rotate(-45 12 12)"/><path d="M9.2 9.2l5.6 5.6"/></symbol>
+  <symbol id="route" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5"/></symbol>
+  <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></symbol>
+  <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="hospital" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M12 7v6M9 10h6M10 21v-4h4v4"/></symbol>
+  <symbol id="pulse" viewBox="0 0 24 24"><path d="M2 12h4l2.5-6 4 12 3-8 1.5 2H22"/></symbol>
+  <symbol id="steth" viewBox="0 0 24 24"><path d="M5 3v6a5 5 0 0 0 10 0V3M10 14v2a5 5 0 0 0 10 0v-2"/><circle cx="20" cy="12" r="2"/></symbol>
+  <symbol id="heart" viewBox="0 0 24 24"><path d="M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11z"/></symbol>
+  <symbol id="shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+  <symbol id="link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+  <symbol id="phone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18h2"/></symbol>
+  <symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol>
+  <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3M7 15h10"/></symbol>
+  <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+  <symbol id="upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></symbol>
+  <symbol id="lungs" viewBox="0 0 24 24"><path d="M12 3v9M12 9c-2-3-7-3-8 4s0 8 3 7 5-4 5-8M12 9c2-3 7-3 8 4s0 8-3 7-5-4-5-8"/></symbol>
+  <symbol id="bone" viewBox="0 0 24 24"><path d="M8 16l8-8M7 17a2.5 2.5 0 1 1-3-3 2.5 2.5 0 1 1 3 3zM17 7a2.5 2.5 0 1 1 3 3 2.5 2.5 0 1 1-3-3z"/></symbol>
+  <symbol id="ear" viewBox="0 0 24 24"><path d="M6 9a6 6 0 0 1 12 0c0 4-4 4.5-4 8a3.5 3.5 0 0 1-6.5 1.8M9.5 9a2.5 2.5 0 0 1 5 0c0 1.5-1.5 2-2 3"/></symbol>
+</defs></svg>
+
+<div class="bar">
+  <span><b>CarePilot image samples</b> · preview only</span>
+  <div class="grp">
+    <div class="seg" id="pages">
+      <button data-v="banner" class="on">Home banner</button>
+      <button data-v="team">Expert team</button>
+      <button data-v="about">About us</button>
+      <button data-v="doctors">Doctors page</button>
+    </div>
+    <div class="seg" id="modes"><button data-v="light" class="on">Light</button><button data-v="dark">Dark</button></div>
+  </div>
+</div>
+<div id="root"></div>
+<footer>Sample photos from Unsplash and Pexels are for preview only. Doctor photos would be replaced by each doctor's own uploaded photo.</footer>
+
+<script>
+const ic = n => `<svg class="i"><use href="#${n}"/></svg>`;
+const im = n => `sample-images/${n}.jpg`;
+const chips = [['spark','AI care navigation'],['cal','Online booking'],['pill','E-prescriptions'],['route','Care journey'],['globe','Multilingual'],['lock','Secure portal']].map(([i,t])=>`<span class="chip">${ic(i)}${t}</span>`).join('');
+const today = [['hospital','General OPD · Walk-ins welcome until 7 PM'],['pulse','Emergency · 24/7 triage and stabilization'],['pill','Pharmacy · E-prescription pickup available'],['cal','Online booking · Same-day slots for most departments']];
+const todayGrid = `<p class="kicker">Today at the hospital</p><div class="today">${today.map(([i,t])=>`<div>${ic(i)}${t}</div>`).join('')}</div>`;
+const title = `<h1>Your health journey, from <span>symptoms to recovery</span></h1>`;
+const lead = `<p class="lead">CarePilot Medical Center combines clinical expertise with intelligent care routing. Share your symptoms, get matched to the right specialist, book visits, and complete pharmacy and payments online.</p>`;
+const eyebrow = `<span class="eyebrow">${ic('spark')}Trusted hospital care · AI-guided navigation</span>`;
+const cta = `<div class="actions"><button class="btn p">Register as patient</button><button class="btn">▶ Demo</button><button class="btn">View services</button></div>`;
+const docs = [
+  ['Dr. Cardiology','Cardiology','Heart Care',800,'doctor-1','heart'],
+  ['Dr. ENT','ENT','Ear Nose Throat',600,'doctor-2','ear'],
+  ['Demo Doctor','General Medicine','Internal Medicine',500,'doctor-3','steth'],
+  ['Dr. Orthopedics','Orthopedics','Bones & Joints',650,'doctor-5','bone'],
+  ['Dr. Pulmonology','Pulmonology','Respiratory Medicine',700,'doctor-4','lungs'],
+  ['New Doctor','Pediatrics','Child Care',550,null,'steth'],
+];
+const face = (d) => d[4] ? `<img src="${im(d[4])}" alt="${d[0]}">` : `<div class="init">ND</div>`;
+
+const pages = {
+  banner: { nav:'Home', opts:[
+    ['A','Doctor photo + floating cards',true,'A real doctor photo with the 24/7 and 50+ stats floating over it and "Today at the hospital" below.', ()=>`
+    <section class="wrap sec split"><div>${eyebrow}${title}${lead}${cta}<div class="chips">${chips}</div></div>
+    <div class="heroA"><div class="frame"><img src="${im('doctor-1')}" alt="Doctor"></div>
+      <div class="float f1"><span class="tile bad">${ic('pulse')}</span><div><b>24/7</b><small>Emergency care</small></div></div>
+      <div class="float f2"><span class="tile info">${ic('steth')}</span><div><b>50+</b><small>Specialist doctors</small></div></div>
+      <div class="card panel">${todayGrid}<button class="btn p sm" style="width:100%;margin-top:10px">Find us & contact</button></div></div></section>`],
+    ['B','Full-width hospital photo',false,'A bold, full-width banner with the hospital photo behind the text and a glass info panel.', ()=>`
+    <section class="wrap" style="padding-bottom:44px"><div class="heroB"><img src="${im('hospital')}" alt="Hospital building"><div class="in">
+      <div>${eyebrow}${title}${lead}<div class="actions"><button class="btn w">Register as patient</button><button class="btn g">▶ Demo</button><button class="btn g">View services</button></div><div class="chips">${chips}</div></div>
+      <div class="glassdark"><div class="statline"><div><b>24/7</b>Emergency care</div><div><b>50+</b>Specialist doctors</div></div>
+        <p class="kicker">Today at the hospital</p>${today.map(([i,t])=>`<div class="row">${ic(i)}${t}</div>`).join('')}
+        <button class="btn w sm" style="width:100%;margin-top:12px">Find us & contact</button></div></div></div></section>`],
+    ['C','Centered with photo collage',false,'Centered headline, a quick department search and a three-photo collage underneath.', ()=>`
+    <section class="wrap heroC" style="padding-bottom:44px">${eyebrow}${title}${lead}
+      <div class="searchbar"><span>${ic('search')}Search a department or doctor</span><button class="btn p">Find doctor</button></div>
+      ${cta}<div class="chips">${chips}</div>
+      <div class="collage">
+        <div class="frame"><img src="${im('patient')}" alt="Patient care"><div class="cap"><span class="tile bad">${ic('pulse')}</span><div><b>24/7</b><br><small class="muted">Emergency care</small></div></div></div>
+        <div class="frame"><img src="${im('consult')}" alt="Consultation"><div class="cap"><span class="tile grad">${ic('spark')}</span><div><b style="color:var(--ink)">AI-guided care</b><br><small class="muted">Matched to the right specialist</small></div></div></div>
+        <div class="frame"><img src="${im('doctor-6')}" alt="Specialist" style="object-position:center 15%"><div class="cap"><span class="tile info">${ic('steth')}</span><div><b>50+</b><br><small class="muted">Specialist doctors</small></div></div></div>
+      </div>
+      <div class="todayrow">${today.map(([i,t])=>`<div class="card"><span class="tile">${ic(i)}</span>${t}</div>`).join('')}</div></section>`],
+  ]},
+  team: { nav:'Home', opts:[
+    ['A','Team photo',true,'One photo of the medical team with two floating info cards.', ()=>`
+    <div class="teamA"><div class="frame"><img src="${im('team')}" alt="Medical team"></div>
+      <div class="float f2"><span class="tile info">${ic('steth')}</span><div><b>50+</b><small>Specialist doctors</small></div></div>
+      <div class="float f1"><span class="tile ok">${ic('check')}</span><div><b>98%</b><small>Patient satisfaction</small></div></div></div>`],
+    ['B','Photo mosaic',false,'A mosaic of three care photos.', ()=>`
+    <div class="teamB"><div class="frame"><img src="${im('doctor-5')}" alt="Doctor"><span class="tag">Specialists</span></div>
+      <div class="frame"><img src="${im('consult')}" alt="Consultation"><span class="tag">Consultation</span></div>
+      <div class="frame"><img src="${im('care')}" alt="Patient care"><span class="tag">Patient care</span></div></div>`],
+    ['C','Doctor cards from your data',false,'Uses the photos uploaded for your own doctors, so this section stays in sync with the Doctors page.', ()=>`
+    <div class="teamC">${docs.slice(0,4).map(d=>`<div class="card"><img src="${im(d[4])}" alt="${d[0]}"><div class="b"><b>${d[0]}</b><br><small>${d[1]}</small></div></div>`).join('')}</div>`],
+  ], wrap: v => `<section class="wrap sec split">${v}<div><span class="eyebrow">Expert team</span><h2>Doctors who guide your care journey</h2>
+    <p class="lead">Browse specialists, book as a guest, or sign in to manage appointments and prescriptions in one place.</p>
+    <div class="card list">${docs.slice(0,3).map(d=>`<div class="item"><img class="av" src="${im(d[4])}" alt=""><div class="grow"><b>${d[0]}</b><br><small class="muted">${d[1]} · ₹${d[3]}</small></div><button class="btn sm">Book visit</button></div>`).join('')}</div>
+    <div class="actions"><button class="btn p">Meet our doctors</button><button class="btn">Book a visit</button></div></div></section>`},
+  about: { nav:'About', opts:[
+    ['A','Photos + icons',true,'A hospital photo in the header, icons on every card and a small facility photo gallery.', ()=>about(true)],
+    ['B','Icons only',false,'No photos. A gradient illustration and icons on every section.', ()=>about(false)],
+  ]},
+  doctors: { nav:'Doctors', opts:[
+    ['A','Large photo card',true,'A large portrait on top of each card. Doctors without a photo show their initials.', ()=>`<div class="grid g3">${docs.map(d=>`
+      <article class="card doc"><div class="ph">${face(d)}<span class="dept">${ic(d[5])}${d[1]}</span></div><div class="body"><h3>${d[0]}</h3><p class="muted">${d[2]}</p>
+      <div class="fee"><span class="muted">Consultation</span><b>₹${d[3]}</b></div><p class="hrs" style="margin-bottom:10px">${ic('clock')}Mon – Fri · 09:00 – 17:00</p><button class="btn p">Book appointment</button></div></article>`).join('')}</div>`],
+    ['B','Round portrait',false,'A centered round portrait with a gradient ring.', ()=>`<div class="grid g3">${docs.map(d=>`
+      <article class="card docB"><div class="ring">${face(d)}</div><h3>${d[0]}</h3><p class="muted">${d[2]}</p><p style="color:var(--brand);font-weight:600">${d[1]}</p>
+      <p style="margin-bottom:10px">Consultation: <b>₹${d[3]}</b></p><button class="btn p">Book appointment</button></article>`).join('')}</div>`],
+    ['C','Side-by-side card',false,'A wider card with the photo on the left and details on the right.', ()=>`<div class="grid g2">${docs.map(d=>`
+      <article class="card docC"><div class="ph">${face(d)}</div><div class="body"><p class="kicker">${d[1]}</p><h3>${d[0]}</h3><p class="muted">${d[2]}</p>
+      <p>Consultation: <b>₹${d[3]}</b></p><p class="muted" style="font-size:12px;margin-bottom:10px">Mon – Fri · 09:00 – 17:00</p><button class="btn p sm">Book appointment</button></div></article>`).join('')}</div>`],
+  ], wrap: v => `<section class="wrap sec"><span class="eyebrow">Doctors</span><h1 style="font-size:40px">Meet our specialists</h1>
+    <p class="lead" style="margin-bottom:28px">Experienced clinicians across departments - view specialties, consultation fees, and weekly availability.</p>${v}
+    <div class="card upload"><img src="${im('doctor-1')}" alt=""><div class="grow"><h3>Admin: upload each doctor's photo</h3><p class="muted">A new "Profile photo" field on the Add / Edit doctor form. JPG, PNG or WebP.</p></div><button class="btn">${ic('upload')}Upload photo</button></div></section>`},
+};
+
+function about(photos) {
+  const vals = [['heart','bad','Patient-first','Every workflow is designed around clarity, speed, and trust.'],['shield','ok','Clinical safety','CarePilot navigates care - it does not replace medical diagnosis.'],['link','info','Connected care','Symptoms, visits, prescriptions, and payments stay in one record.'],['phone','warn','Modern access','Book care from any device with secure JWT-protected accounts.']];
+  const fac = [['hospital','Multi-specialty OPD with same-day appointments'],['pulse','24-hour emergency and observation beds'],['pill','In-house pharmacy with e-prescription workflow'],['flask','Digital lab report upload and care journey timeline'],['globe','Multilingual front desk support (EN · HI · TA)']];
+  const steps = [['Share symptoms','Tell us how you feel through a guided health interview.'],['Get matched','AI suggests the right department and available specialist.'],['Book visit','Choose a time slot and receive appointment confirmation.'],['Complete care','Visit, prescription, pharmacy, and payment in one journey.']];
+  const hero = photos ? `<div class="frame"><img src="${im('hospital')}" alt="Hospital building"></div>`
+    : `<div class="iconHero">${ic('hospital')}<span class="orb" style="top:12%;left:10%">${ic('heart')}</span><span class="orb" style="top:14%;right:12%">${ic('pill')}</span><span class="orb" style="bottom:12%;left:14%">${ic('flask')}</span><span class="orb" style="bottom:10%;right:10%">${ic('steth')}</span></div>`;
+  return `<section class="wrap sec split aboutHero"><div><span class="eyebrow">About us</span><h1>CarePilot Medical Center</h1>
+    <p class="lead">We are a full-service community hospital built for how patients expect care today - clear information, shorter wait times, digital records, and specialists who stay connected across every step of treatment.</p></div>${hero}</section>
+  <section class="wrap grid g2">
+    <article class="card mission"><span class="tile grad">${ic('target')}</span><div><h3>Our mission</h3><p class="muted" style="margin-top:6px">To make quality hospital care accessible and understandable. CarePilot helps patients reach the right department faster, while giving doctors, pharmacy, and admin teams a single platform for appointments, prescriptions, and billing.</p></div></article>
+    <article class="card mission"><span class="tile grad">${ic('eye')}</span><div><h3>Our vision</h3><p class="muted" style="margin-top:6px">Every patient should know what happens next - from first symptom to medicine pickup. We combine human clinical judgment with AI-assisted navigation so care feels organized, not overwhelming.</p></div></article></section>
+  <section class="wrap sec"><span class="eyebrow">What we stand for</span><h2 style="margin-bottom:22px">Hospital values that guide every visit</h2>
+    <div class="grid g4">${vals.map(([i,t,a,b])=>`<article class="card val"><span class="tile ${t}">${ic(i)}</span><h3>${a}</h3><p class="muted" style="margin-top:6px">${b}</p></article>`).join('')}</div></section>
+  <section class="wrap" style="padding-bottom:30px"><span class="eyebrow">Inside the hospital</span><h2>Facilities patients rely on</h2>
+    ${photos ? `<div class="gallery">${[['reception','Reception & OPD'],['ward','Observation ward'],['pharmacy','Pharmacy'],['lab','Laboratory']].map(([p,t])=>`<div class="frame"><img src="${im(p)}" alt="${t}"><span>${t}</span></div>`).join('')}</div>` : ''}
+    <div class="grid g2" style="margin-top:4px;align-items:start"><div class="fac">${fac.map(([i,t])=>`<div><span class="tile">${ic(i)}</span>${t}</div>`).join('')}</div>
+    <div class="card" style="margin-top:20px"><h3>Care journey overview</h3><div class="steps">${steps.map(([a,b],n)=>`<div><span class="num">${n+1}</span><span><b>${a}</b><br><span class="muted">${b}</span></span></div>`).join('')}</div></div></div></section>`;
+}
+
+let page = 'banner'; const chosen = { banner:'A', team:'A', about:'A', doctors:'A' };
+const root = document.getElementById('root');
+function render() {
+  const p = pages[page], o = p.opts.find(x => x[0] === chosen[page]);
+  root.innerHTML = `<div class="navwrap"><div class="wrap nav"><div class="logo"><i>${ic('cross')}</i>CarePilot</div>
+    <nav>${['Home','About','Services','Doctors','Book visit','Contact'].map(n=>`<span class="${n===p.nav?'on':''}">${n}</span>`).join('')}</nav><button class="btn p sm">Book care</button></div></div>
+    <div class="wrap pick">${p.opts.map(([k,l,r])=>`<button data-o="${k}" class="${k===chosen[page]?'on':''}">${k}. ${l}${r?'<em>Recommended</em>':''}</button>`).join('')}</div>
+    <p class="wrap note">${o[3]}</p>${p.wrap ? p.wrap(o[4]()) : o[4]()}`;
+}
+function seg(id, fn) { document.getElementById(id).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  document.querySelectorAll('#'+id+' button').forEach(x => x.classList.toggle('on', x === b)); fn(b.dataset.v); }); }
+seg('pages', v => { page = v; render(); scrollTo(0,0); });
+seg('modes', v => document.documentElement.dataset.mode = v);
+root.addEventListener('click', e => { const b = e.target.closest('[data-o]'); if (b) { chosen[page] = b.dataset.o; render(); } });
+render();
+</script>
+</body>
+</html>

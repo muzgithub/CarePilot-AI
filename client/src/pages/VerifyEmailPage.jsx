@@ -1,3 +1,4 @@
+import Icon from '../components/Icon'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { resendVerificationRequest, verifyEmailRequest } from '../api/client'
@@ -59,7 +60,7 @@ export default function VerifyEmailPage() {
           onClick={toggleTheme}
           aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
         >
-          <span aria-hidden="true">{theme === 'dark' ? '☀' : '🌙'}</span>
+          <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
         </button>
       </div>
 
