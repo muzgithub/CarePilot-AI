@@ -5,8 +5,16 @@ import { PasswordReset } from '../models/PasswordReset.js'
 import { env, ROLES } from '../config/env.js'
 import { signToken } from '../utils/jwt.js'
 import { hasActiveDoctorProfile } from '../middleware/auth.js'
-import { appUrl, sendMail, wrapEmailHtml } from './mailService.js'
+import { appUrl, mailStatus, sendMail, wrapEmailHtml } from './mailService.js'
 import { deliverToUser, notifyAdmins } from './notificationService.js'
+
+function runInBackground(label, work) {
+  Promise.resolve()
+    .then(work)
+    .catch((err) => {
+      console.error(`[${label}]`, err?.message || err)
+    })
+}
 
 function validationError(errors) {
   const err = new Error('Validation failed')
@@ -82,14 +90,16 @@ export async function createUser({ email, password, full_name, role, email_verif
   return user
 }
 
-async function issueEmailVerification(user) {
+async function saveEmailVerificationToken(user) {
   const token = makeToken()
   user.email_verification_token_hash = hashToken(token)
   user.email_verification_expires = new Date(Date.now() + 24 * 60 * 60 * 1000)
   await user.save()
+  return { token, verifyUrl: appUrl(`/verify-email?token=${token}`) }
+}
 
-  const verifyUrl = appUrl(`/verify-email?token=${token}`)
-  const mail = await sendMail({
+async function sendVerificationEmail(user, verifyUrl) {
+  return sendMail({
     to: user.email,
     subject: '[CarePilot] Verify your email',
     text: `Hi ${user.full_name},\n\nVerify your CarePilot account:\n${verifyUrl}\n\nThis link expires in 24 hours.`,
@@ -102,8 +112,12 @@ async function issueEmailVerification(user) {
       ctaUrl: verifyUrl,
     }),
   })
+}
 
-  return { token, mail, verifyUrl }
+async function issueEmailVerification(user) {
+  const verification = await saveEmailVerificationToken(user)
+  const mail = await sendVerificationEmail(user, verification.verifyUrl)
+  return { ...verification, mail }
 }
 
 export async function registerPatient(input) {
@@ -153,14 +167,9 @@ export async function registerPatient(input) {
     gender,
   })
 
-  const verification = await issueEmailVerification(user)
+  const verification = await saveEmailVerificationToken(user)
 
   try {
-    await notifyAdmins(
-      'New patient registered',
-      `${fullName} (${email}) created an account and needs email verification.`,
-      'normal',
-    )
     await deliverToUser({
       user_id: user._id,
       channel: 'in_app',
@@ -173,12 +182,23 @@ export async function registerPatient(input) {
     // never break registration
   }
 
+  runInBackground('register-mail', async () => {
+    await sendVerificationEmail(user, verification.verifyUrl)
+    await notifyAdmins(
+      'New patient registered',
+      `${fullName} (${email}) created an account and needs email verification.`,
+      'normal',
+    )
+  })
+
+  const smtpConfigured = mailStatus().smtp_configured
   const result = {
     requires_verification: true,
     email: user.email,
     message: 'Check your email for a verification link before signing in.',
-    mail_sent: Boolean(verification.mail?.sent || verification.mail?.mocked),
-    mail_mocked: Boolean(verification.mail?.mocked),
+    mail_queued: true,
+    mail_sent: false,
+    mail_mocked: !smtpConfigured,
     user: user.toPublicJSON(),
     patient: {
       id: patient._id.toString(),
@@ -219,11 +239,21 @@ export async function verifyEmailToken(token) {
       title: 'Email verified',
       body: 'Your CarePilot account is verified. You can sign in and book care.',
       priority: 'normal',
-      also_email: true,
+      also_email: false,
     })
   } catch {
     // ignore
   }
+
+  runInBackground('verify-mail', () =>
+    deliverToUser({
+      user_id: user._id,
+      channel: 'email',
+      title: 'Email verified',
+      body: 'Your CarePilot account is verified. You can sign in and book care.',
+      priority: 'normal',
+    }),
+  )
 
   return { ok: true, user: user.toPublicJSON() }
 }
@@ -242,11 +272,13 @@ export async function resendVerification(email) {
     return { sent: false, already_verified: true, message: 'Email is already verified. Please sign in.' }
   }
 
-  const verification = await issueEmailVerification(user)
+  const verification = await saveEmailVerificationToken(user)
+  runInBackground('resend-verify-mail', () => sendVerificationEmail(user, verification.verifyUrl))
   const result = {
     sent: true,
     message: 'Verification email sent.',
-    mail_mocked: Boolean(verification.mail?.mocked),
+    mail_queued: true,
+    mail_mocked: !mailStatus().smtp_configured,
   }
   if (env.appDebug) {
     result.debug_verify_token = verification.token
